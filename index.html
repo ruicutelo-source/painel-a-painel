@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Painel a Painel</title>
+<meta name="claude:search" content="Aplicação para desenhar móveis em 3D, em português, dimensionando cada painel um a um. Tem biblioteca de móveis, lista de peças, planos de corte, furação, custos e exportação para PDF, DXF e CSV. Cena 3D em fundo verde-petróleo com painel de edição ao lado. Também: desenho de móveis, CAD de marcenaria, otimizador de corte.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10282d);--ink:light-dark(#10282d,#eef5f3);--sub:light-dark(#4d6469,#a9c0c0);--lin:light-dark(#d3dddc,#2b4a50);--campo:light-dark(#f2f6f5,#183840);--pet:#17414a;--ac:#ff7a1a;--mau:light-dark(#b3261e,#ff9c8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--lin);background:var(--campo);border-radius:8px;cursor:pointer;font-weight:500}
+button.p{background:var(--ac);border-color:var(--ac);color:#241000;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+input,select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--lin);background:var(--campo);border-radius:8px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--ac);flex:none}
+input[type=color]{padding:4px}
+:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
+h2{font-size:20px;line-height:1.15;margin:0 0 10px}h3{font-size:16px;margin:20px 0 8px}
+p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#topo{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--lin);flex:none}
+#topo #bProj{flex:1;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:17px;background:none;border-color:transparent}
+#topo .ic{padding:0;width:44px;font-size:20px;flex:none}
+#corpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,400px);min-height:0}
+#cena{position:relative;background:var(--pet);overflow:hidden;min-height:0}
+#cena canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#vistas,#modos{position:absolute;left:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+#vistas{top:8px}#modos{bottom:8px;right:8px;align-items:center}
+#cena button,#modos label{background:#0f3038;color:#eef5f3;border:1px solid #3c6a73;min-height:40px;border-radius:8px;font-size:15px}
+#cena button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#241000}
+#modos label{display:flex;align-items:center;gap:8px;padding:0 10px}#modos input[type=range]{width:90px;min-height:30px;padding:0;accent-color:var(--ac)}
+.cota{position:absolute;left:0;top:0;pointer-events:none;background:#eef5f3;color:#10282d;font-weight:600;font-size:14px;padding:0 6px;border-radius:4px;white-space:nowrap}
+.cota.sel{background:var(--ac);color:#241000}
+#carrega{position:absolute;inset:0;display:grid;place-items:center;color:#eef5f3}
+#lado{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--lin)}
+#abas{display:flex;flex:none;border-bottom:1px solid var(--lin)}
+#abas button{flex:1;padding:0 4px;border:0;border-radius:0;background:none;border-bottom:3px solid transparent}
+#abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
+#painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
+@media(max-width:760px),(orientation:portrait){#corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}#lado{border-left:0;border-top:1px solid var(--lin)}}
+@media(max-width:480px){#topo button.tx{padding:0 9px}#cena button{padding:0 8px;font-size:14px}#modos label{padding:0 8px;font-size:14px}#modos input[type=range]{width:52px}}
+.fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
+.med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
+.med button{padding:0;font-size:20px}.med input{text-align:center;font-weight:600;font-size:18px}
+.seg{display:flex;border:1px solid var(--lin);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;border:0;border-radius:0;background:var(--campo);padding:0 6px}.seg button[aria-pressed=true]{background:var(--pet);color:#fff}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.g3 button,.g2 button{padding:0 4px}
+label.c{display:block;font-size:14px;color:var(--sub)}label.c input,label.c select{margin-top:3px;color:var(--ink);font-size:16px}
+label.v{display:flex;gap:9px;align-items:center;min-height:40px}
+.av{border:1px solid var(--mau);color:var(--mau);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:15px}.av ul{margin:4px 0 0;padding-left:18px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:600;text-align:start;font-size:13px;color:var(--sub)}td,th{padding:6px 4px;border-bottom:1px solid var(--lin);vertical-align:middle}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}tr.sel td{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+#tp input{min-height:40px;padding:0 4px;text-align:center}#tp td:first-child{width:38%;cursor:pointer}
+.scroll{overflow-x:auto}
+svg.pl{width:100%;height:auto;display:block;background:var(--campo);border:1px solid var(--lin);margin:6px 0 14px}
+dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;overflow-y:auto}
+dialog::backdrop{background:#0008}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px}
+.mods button{min-height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;line-height:1.15;font-size:15px}
+.mods svg{height:56px;width:100%}.mods button[aria-pressed=true]{border:2px solid var(--ac)}
+.lst button{width:100%;text-align:start;margin-bottom:6px}
+#aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#10282d;color:#fff;border:1px solid #5b8c95;padding:11px 16px;border-radius:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+</style>
+<header id="topo">
+  <button id="bProj" title="Projetos">Painel a Painel</button>
+  <button class="ic" id="bDes" aria-label="Anular" title="Anular">↶</button>
+  <button class="ic" id="bRef" aria-label="Refazer" title="Refazer">↷</button>
+  <button class="tx" id="bExp">Exportar</button>
+  <button class="p tx" id="bNovo">+ Móvel</button>
+</header>
+<main id="corpo">
+  <section id="cena" aria-label="Desenho em 3D">
+    <div id="carrega">A preparar o desenho em 3D…</div>
+    <div id="vistas"></div>
+    <div id="modos">
+      <button id="bMover" aria-pressed="false">Mover</button>
+      <button id="bDentro" aria-pressed="false">Por dentro</button>
+      <label>Separar <input type="range" id="sep" min="0" max="100" value="0"></label>
+    </div>
+  </section>
+  <section id="lado">
+    <div id="abas" role="tablist"></div>
+    <div id="painel"></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="aviso" role="status" hidden></div>
+<input type="file" id="fich" accept=".json,application/json" hidden>
+<script src="motor.js"></script>
+<script src="biblioteca.js"></script>
+<script src="fabrico.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="cena.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
