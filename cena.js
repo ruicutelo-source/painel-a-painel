@@ -55,14 +55,8 @@
       const lim = M.limites(est.pecas.filter(p => !p.oculta)), v = new THREE.Vector3();
       const mete = (d, x, y, z, t) => { v.set(x * K, y * K, z * K).project(cam); d.hidden = v.z > 1; d.textContent = t; const a = Math.max(2, Math.min(w - d.offsetWidth - 2, (v.x + 1) / 2 * w - d.offsetWidth / 2)), b = Math.max(2, Math.min(h - 24, (1 - v.y) / 2 * h - 11)); d.style.transform = `translate(${a}px,${b}px)`; };
       cotas.forEach(d => { d.hidden = true; });
-      if (!lim || est.sep) return;
-      const el = plana ? (plana === 'Topo' ? 1.57 : 0) : elev, az = plana ? (plana === 'Lado' ? Math.PI / 2 : 0) : azim;
-      const frente = Math.cos(el) * Math.cos(az) >= 0, dir = Math.cos(el) * Math.sin(az) >= 0, n = M.mostra;
-      const deFrente = Math.abs(Math.sin(az)) < 0.05, deLado = Math.abs(Math.cos(az)) < 0.05, deCima = Math.abs(Math.sin(el)) > 0.997;
-      const zf = frente ? lim.z.max : lim.z.min, xd = dir ? lim.x.max : lim.x.min;
-      if (!deLado) mete(cotas[0], (lim.x.min + lim.x.max) / 2, lim.y.min - 60, zf + (deCima ? 60 : 0), n(lim.x.tam));
-      if (!deCima) mete(cotas[1], dir ? lim.x.min - 60 : lim.x.max + 60, (lim.y.min + lim.y.max) / 2, deLado ? lim.z.max + 60 : zf, n(lim.y.tam));
-      if (!deFrente || deCima) mete(cotas[2], xd + (deCima ? 60 : 0), lim.y.min - 60, (lim.z.min + lim.z.max) / 2, n(lim.z.tam));
+      if (!lim || est.sep || !plana) return; // no 3D nada fica por cima do móvel: as medidas estão na etiqueta de baixo
+      const n = M.mostra;
       const s = est.pecas.find(p => p.id === est.sel);
       if (s && !s.oculta) { mete(cotas[3], s.x + M.tam(s, 'x') / 2, s.y + M.tam(s, 'y') / 2, s.z + M.tam(s, 'z') / 2, est.varios ? est.varios.size + ' painéis' : n(s.c) + ' × ' + n(s.l) + ' × ' + n(s.e) + (M.inclinado(s) ? '  ' + n(s.ang.g) + '°' : ''));
         cotas[3].hidden = !plana; cotas[3].style.transform = `translate(8px,${barra()}px)`; } // num sítio certo, longe das setas
@@ -141,7 +135,7 @@
       const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = new THREE.Vector3(...M.EIXOS.map(a => (l[a].min + l[a].max) / 2 * K)), c0 = px(ct);
       let topo = c0.y, dir = c0.x;
       for (const i of ['min', 'max']) for (const j of ['min', 'max']) for (const k of ['min', 'max']) { const o = px(new THREE.Vector3(l.x[i] * K, l.y[j] * K, l.z[k] * K)); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
-      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (alto(plana ? 'desop' : 'baixo') + 34); // zona sem botões
+      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (plana ? alto('desop') : alto('baixo') + alto('acoes')) - 34; // zona sem botões
       const olha = cam.getWorldDirection(new THREE.Vector3()), poeX = v => Math.max(22, Math.min(w - 22, v)), poeY = v => Math.max(cimo, Math.min(fundo, v));
       let ladoZ = 0;
       for (const a of ['y', 'z', 'x']) {
