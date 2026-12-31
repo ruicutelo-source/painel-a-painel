@@ -297,15 +297,35 @@
   const vPecas = (escolhidos = quaisSao(proj.pecas)) => `<h2>${proj.pecas.length} painéis</h2>${escolhas()}<div id="tp"><table><thead><tr><th>Painel</th><th>Medida 1</th><th>Medida 2</th><th>Esp.</th></tr></thead><tbody>${proj.pecas.map(p => `<tr data-id="${p.id}"${escolhidos.has(p.id) ? ' class="sel"' : ''}><td>${esc(p.nome)}</td>${['c', 'l', 'e'].map(k => `<td><input id="t-${p.id}-${k}" data-tab="${p.id}|${k}" inputmode="text" autocomplete="off" aria-label="${esc(p.nome)}, ${M.TIPOS[p.tipo].rot[k]}" value="${n(p[k])}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="sub" style="margin-top:10px">Nos painéis de lado, a medida 1 é a altura e a 2 a profundidade. Nos deitados, largura e profundidade. Nos de frente, altura e largura.</p><button class="p" data-f="novoPainel">+ Painel</button>`;
   const cfgNum = (k, t) => `<label class="c">${t}<input id="cfg-${k}" data-cfg="${k}" inputmode="decimal" value="${n(proj.cfg[k])}"></label>`;
-  function svgPlaca(g, pl) {
-    const W = g.mat.comp, H = g.mat.larg;
-    return `<svg class="pl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Plano de corte">${pl.pecas.map(q => { const p = proj.pecas.find(z => z.id === q.id), f = Math.min(62, q.h * 0.4), t = n(q.w) + ' × ' + n(q.h), alto = q.h > q.w * 1.6, tam = Math.min(62, (alto ? q.w : q.h) * 0.42, (alto ? q.h : q.w) / (t.length * 0.56)), cx = q.x + q.w / 2, cy = q.y + q.h / 2; return `<g data-id="${p.id}" style="cursor:pointer"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${cor(g.mat.cor)}" stroke="${p.id === sel ? '#ff7a1a' : '#10282d'}" stroke-width="${p.id === sel ? 16 : 5}"/>${tam > 14 ? `<text x="${cx}" y="${cy}" font-size="${tam}" fill="#10282d" text-anchor="middle" dominant-baseline="central"${alto ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}>${t}</text>` : ''}</g>`; }).join('')}</svg>`;
+  // a placa inteira em fundo, à escala, com as medidas dela, o que se corta e o que sobra
+  function svgPlaca(g, pl, k, tot) {
+    const W = g.mat.comp, H = g.mat.larg, u = Math.max(W, H) / 100, ap = proj.cfg.apara, tx = (x, y, t, s, r, mais = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="#10282d" text-anchor="middle" dominant-baseline="central"${r ? ` transform="rotate(-90 ${x} ${y})"` : ''}${mais}>${t}</text>`;
+    const cabe = (w, h, t, max) => { const alto = h > w * 1.3, s = Math.min(max, (alto ? w : h) * 0.4, (alto ? h : w) / (t.length * 0.58)); return { alto, s }; };
+    let veio = ''; if (g.mat.veio) for (let y = H / 24; y < H; y += H / 12) veio += `<path d="M0 ${y}q${W / 4} ${u} ${W / 2} 0t${W / 2} 0" stroke="#0003" stroke-width="${u / 5}" fill="none"/>`;
+    return `<p class="sub" style="margin:10px 0 0"><b>Placa ${k + 1} de ${tot}</b> · ${n(W)} × ${n(H)} mm</p><svg class="pl placa" viewBox="${-5 * u} ${-5 * u} ${W + 6 * u} ${H + 6 * u}" role="img" aria-label="Plano de corte da placa ${k + 1}">
+      <defs><pattern id="sobra" width="${2.4 * u}" height="${2.4 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${2.4 * u}" stroke="#10282d" stroke-opacity=".28" stroke-width="${u / 2.5}"/></pattern></defs>
+      <rect width="${W}" height="${H}" fill="${cor(g.mat.cor)}"/>${veio}<rect width="${W}" height="${H}" fill="none" stroke="#10282d" stroke-width="${u / 2}"/>
+      ${tx(W / 2, -2.5 * u, n(W), 2.8 * u, 0, ' font-weight="700"')}${tx(-2.5 * u, H / 2, n(H), 2.8 * u, 1, ' font-weight="700"')}
+      ${ap ? `<rect x="${ap}" y="${ap}" width="${W - 2 * ap}" height="${H - 2 * ap}" fill="none" stroke="#10282d" stroke-width="${u / 6}" stroke-dasharray="${u} ${u}"/>` : ''}
+      ${pl.livres.filter(q => q.w > 60 && q.h > 60).map(q => { const t = 'sobra ' + n(q.w) + ' × ' + n(q.h), c = cabe(q.w, q.h, t, 2.1 * u); return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="url(#sobra)"/>${c.s > 1.1 * u ? tx(q.x + q.w / 2, q.y + q.h / 2, t, c.s, c.alto, ` stroke="#fff" stroke-width="${u / 1.5}" paint-order="stroke"`) : ''}`; }).join('')}
+      ${pl.pecas.map(q => { const p = proj.pecas.find(z => z.id === q.id), eu = p.id === sel, t = n(q.w) + ' × ' + n(q.h), cx = q.x + q.w / 2, cy = q.y + q.h / 2, c = cabe(q.w, q.h, t, 2.4 * u), nm = p.nome.length > 22 ? p.nome.slice(0, 21) + '…' : p.nome, d = cabe(q.w, q.h, nm, 1.9 * u), dois = (c.alto ? q.w : q.h) > 7 * u && d.s > u, o = dois ? 1.5 * u : 0;
+        return `<g data-id="${p.id}" style="cursor:pointer"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${eu ? '#7fbdeb' : '#e2f0fb'}" stroke="${eu ? '#1769a8' : '#10282d'}" stroke-width="${eu ? u / 1.6 : u / 5}"/>${c.s > 0.9 * u ? tx(c.alto ? cx + o : cx, c.alto ? cy : cy + o, t, c.s, c.alto, ' font-weight="600"') : ''}${dois ? tx(c.alto ? cx - o : cx, c.alto ? cy : cy - o, esc(nm), d.s, c.alto) : ''}</g>`; }).join('')}</svg>`;
+  }
+  // escolha da medida da placa, já a dizer quantas são precisas com cada uma
+  let outraMed = null; const contas = new Map();
+  function medidaPlaca(m) {
+    const pcs = proj.pecas.filter(p => p.mat === m.id), base = JSON.stringify([proj.cfg, m.veio, m.esp, pcs.map(p => [p.c, p.l, p.e, p.tipo, p.orla, p.semVeio, p.veioL])]);
+    const conta = (a, b) => { const k = a + 'x' + b + base; if (!contas.has(k)) { if (contas.size > 200) contas.clear(); const g = F.planoCorte({ ...proj, materiais: [{ ...m, comp: a, larg: b }] })[0]; contas.set(k, !g ? '' : g.naoCabem.length ? ' · não cabe tudo' : ` · ${g.placas.length} ${g.placas.length === 1 ? 'placa' : 'placas'}, aproveita ${Math.round(g.aproveita * 100)} %`); } return contas.get(k); };
+    const l = K.linhaDe(m), cat = l ? K.formatos(l, m.esp).map(f => [f[0], f[1]]) : [], eq = (f, a, b) => f[0] === a && f[1] === b, mer = K.MERCADO.filter(f => !cat.some(c => eq(c, ...f))), ja = [...cat, ...mer].some(f => eq(f, m.comp, m.larg)), livre = outraMed === m.id || !ja;
+    const ops = fs => fs.map(([a, b]) => `<option value="${a}x${b}"${!livre && eq([a, b], m.comp, m.larg) ? ' selected' : ''}>${n(a)} × ${n(b)}${conta(a, b)}</option>`).join('');
+    return `<label class="c" style="margin-bottom:8px">Medida da placa (mm)<select id="fm-${esc(m.id)}" data-fm="${esc(m.id)}">${cat.length ? `<optgroup label="Catálogo Polyrey">${ops(cat)}</optgroup>` : ''}<optgroup label="Correntes no mercado">${ops(mer)}</optgroup><option value="outra"${livre ? ' selected' : ''}>Outra medida${livre ? ': ' + n(m.comp) + ' × ' + n(m.larg) + conta(m.comp, m.larg) : '…'}</option></select></label>
+      ${livre ? `<div class="g2"><label class="c">Comprimento (sentido do veio)<input id="mt-${esc(m.id)}-comp" data-mt="${esc(m.id)}|comp" inputmode="decimal" value="${n(m.comp)}"></label><label class="c">Largura<input id="mt-${esc(m.id)}-larg" data-mt="${esc(m.id)}|larg" inputmode="decimal" value="${n(m.larg)}"></label></div>` : ''}`;
   }
   function vCorte() {
     if (!proj.pecas.length) return '<h2>Ainda não há painéis para cortar</h2>';
     const plano = F.planoCorte(proj), tot = plano.reduce((s, g) => s + g.placas.length, 0), mau = plano.flatMap(g => g.naoCabem.map(p => `«${p.nome}» não cabe na placa de ${g.mat.nome} ${n(g.mat.esp)} mm (${n(g.mat.comp)} × ${n(g.mat.larg)}) ou tem outra espessura.`));
     return `<h2>${tot} ${tot === 1 ? 'placa' : 'placas'} no total</h2>${caixaAvisos(mau, 'Ficou de fora')}<div class="g3">${cfgNum('serra', 'Serra (mm)')}${cfgNum('apara', 'Aparar bordas')}${cfgNum('orla', 'Orla (mm)')}</div>
-    ${plano.filter(g => g.placas.length).map(g => `<h3>${esc(g.mat.nome)} ${n(g.mat.esp)} mm: aproveita ${Math.round(g.aproveita * 100)} %</h3>${g.placas.map(pl => svgPlaca(g, pl)).join('')}`).join('')}
+    ${plano.map(g => `<h3>${esc(g.mat.nome)} ${n(g.mat.esp)} mm${g.placas.length ? ': ' + g.placas.length + (g.placas.length === 1 ? ' placa' : ' placas') + ', aproveita ' + Math.round(g.aproveita * 100) + ' %' : ''}</h3>${medidaPlaca(g.mat)}${g.placas.map((pl, k) => svgPlaca(g, pl, k, g.placas.length)).join('')}`).join('')}
     <h3>Lista de corte</h3><table><thead><tr><th>Qtd</th><th>Painel</th><th class="n">Corte</th></tr></thead><tbody>${F.lista(proj).map(r => `<tr><td>${r.qtd}</td><td>${esc(r.nomes.join(', '))}<div class="sub">${esc((mat(r.mat) || { nome: '?' }).nome)}${r.orla === '—' ? '' : ' · orla ' + r.orla}</div></td><td class="n">${n(r.c)} × ${n(r.l)} × ${n(r.e)}</td></tr>`).join('')}</tbody></table><p class="sub" style="margin-top:8px">Orla já descontada. Os cortes são sempre de ponta a ponta.</p>`;
   }
   function vFuros() {
@@ -391,6 +411,7 @@
     else if (d.campo) muda(() => { peca()[d.campo] = t.value; });
     else if (d.cfg) { const x = d.cfg === 'precoOrla' ? dinheiro(t.value) : M.leNumero(t.value), mx = { serra: 20, apara: 100, orla: 5, copo: 30, precoOrla: 1e5 }[d.cfg]; if (!(x >= (d.cfg === 'copo' ? 18 : 0) && x <= mx)) { diz('Valor fora do que é possível.'); redesenha(); } else muda(() => { proj.cfg[d.cfg] = x; }); }
     else if (d.pr) { const x = dinheiro(t.value); if (isNaN(x)) { diz('Preço inválido.'); redesenha(); } else muda(() => { proj.precos[d.pr] = x; }); }
+    else if (d.fm) { const m = mat(d.fm); if (t.value === 'outra') { outraMed = m.id; redesenha(); } else { outraMed = null; const [a, b] = t.value.split('x').map(Number); muda(() => { m.comp = a; m.larg = b; }); if (m.preco) diz('O preço por placa é o da medida anterior. Confirme-o em Custos.', 6000); } }
     else if (d.mt) {
       const i = d.mt.lastIndexOf('|'), m = mat(d.mt.slice(0, i)), k = d.mt.slice(i + 1);
       const x = k === 'preco' ? dinheiro(t.value) : ['esp', 'comp', 'larg'].includes(k) ? M.leNumero(t.value) : k === 'veio' ? t.checked : k === 'nome' ? t.value.trim() || 'Material' : cor(t.value);
@@ -403,7 +424,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 8.2 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 8.3 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

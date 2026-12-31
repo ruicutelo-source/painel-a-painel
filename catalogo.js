@@ -18,12 +18,14 @@
     { id: 'wet', g: 'Revestimento de parede', nome: 'Painel estanque', marca: 'Wetwall Nuance', esp: [11.7], f: [[2600, 1200], [2600, 600]], orla: false, cor: '#c9d3d4' },
     { id: 'alloy', g: 'Revestimento de parede', nome: 'Alumínio composto', marca: 'Alloy', esp: [4], f: [[3050, 750]], orla: false, cor: '#aeb3b5' }
   ];
+  // medidas de placa correntes no mercado, para qualquer material
+  const MERCADO = [[2800, 2070], [2750, 1830], [3050, 1220], [2500, 1250], [2500, 1220], [2440, 1220], [2440, 597], [1200, 600]];
   const linha = id => LINHAS.find(l => l.id === id);
   const formatos = (l, e) => l.f.filter(x => !x[2] || x[2].includes(e));
   // projetos antigos: a melamina que já lá estava passa a oferecer as espessuras do catálogo
   const linhaDe = m => m && (linha(m.linha) || (!m.linha && /^melamina/i.test(m.nome) ? linha('agl') : null));
   // compactos não se orlam; chapas muito finas também não
   const levaOrla = m => !m || (m.esp >= 5 && !(linha(m.linha) && !linha(m.linha).orla));
-  raiz.Catalogo = { LINHAS, linha, formatos, linhaDe, levaOrla };
+  raiz.Catalogo = { LINHAS, MERCADO, linha, formatos, linhaDe, levaOrla };
   if (typeof module !== 'undefined') module.exports = raiz.Catalogo;
 })(typeof window !== 'undefined' ? window : globalThis);
