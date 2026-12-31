@@ -25,6 +25,7 @@
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, tudo = false, mover = false, dentro = false, sep = 0;
   let passado = [], futuro = [], antesArrasto = null;
+  let des = null, modoAntes = 'ajustar', antesPega = null; // des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
     guarda.projetos[guarda.atual] = { ...proj, alterado: Date.now() };
     try { localStorage.setItem(CH, JSON.stringify(guarda)); podeGuardar = true; } catch (e) { podeGuardar = false; }
@@ -77,18 +78,89 @@
         proj.pecas = antesArrasto.map(q => quais.has(q.id) ? { ...q, x: M.arred(q.x + d.x), y: M.arred(q.y + d.y), z: M.arred(q.z + d.z) } : q);
         mostraCena();
       },
+      aoTracar: t => traca(t),
+      aoEsticar: (eixo, ld, delta, tol, fim, cancela) => {
+        antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
+        const med = M.eixoDe(p, 'c') === eixo ? 'c' : 'l', r = M.mudaMedida(antesPega, sel, med, window.Desenho.estica(antesPega, sel, eixo, ld, delta, tol), modo, ld);
+        if (fim) { proj.pecas = antesPega; antesPega = null; if (!cancela && !r.erro && r.mudadas) muda(() => r); else redesenha(); }
+        else if (!r.erro) { proj.pecas = r.pecas; mostraCena(); }
+      },
       aoLargar: ok => { if (!antesArrasto) return; const fim = proj.pecas; proj.pecas = antesArrasto; antesArrasto = null; if (ok) muda(() => ({ pecas: fim })); else redesenha(); }
     });
   } catch (e) { cena = null; }
   $('#carrega').hidden = !!cena; if (!cena) $('#carrega').textContent = 'Este aparelho não consegue mostrar o 3D. As medidas, a lista e os planos de corte funcionam.';
   function mostraCena() {
     if (!cena) return; const maus = new Set(M.sobrepostas(proj.pecas).flat().map(p => p.id));
-    cena.mostra({ pecas: proj.pecas, sel, dentro, sep, maus, cor: p => cor((mat(p.mat) || {}).cor) });
+    cena.mostra({ pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: p => cor((mat(p.mat) || {}).cor) });
   }
   $('#vistas').innerHTML = (cena ? cena.vistas : []).map(v => `<button data-v="${v}">${v}</button>`).join('') + '<button data-v="">Centrar</button>';
   $('#vistas').onclick = e => { const b = e.target.closest('button'); if (b && cena) b.dataset.v ? cena.vista(b.dataset.v) : cena.enquadra(); };
   $('#bMover').onclick = e => { mover = !mover; e.currentTarget.setAttribute('aria-pressed', mover); if (cena) cena.mover = mover; if (mover) diz(sel ? 'Arraste o painel escolhido (a laranja).' : 'Toque primeiro num painel e depois arraste-o.'); };
   $('#bDentro').onclick = e => { dentro = !dentro; e.currentTarget.setAttribute('aria-pressed', dentro); mostraCena(); };
+
+  /* ---------- desenhar com o dedo ---------- */
+  const D = window.Desenho, IC = { escolher: 'M5 3l13 8-6 1.5L9 19z', ret: 'M4 5h16v14H4z', h: 'M3 10h18v4H3z', v: 'M10 3h4v18h-4z' };
+  const FERR = { escolher: 'Escolher', ret: 'Placa', h: 'Deitado', v: 'Ao alto' };
+  const DICA = {
+    escolher: 'Toque num painel. Puxe as bolas para o esticar, ou arraste-o para o mover.',
+    ret: 'Arraste em diagonal, de um canto ao outro. Um toque num vão tapa-o.',
+    h: 'Toque num vão para o atravessar com um painel deitado, ou arraste de ponta a ponta.',
+    v: 'Toque num vão para o dividir com um painel ao alto, ou arraste de ponta a ponta.'
+  };
+  function abreDesenho() {
+    if (!cena) return diz('Este aparelho não consegue mostrar o desenho.');
+    if (!proj.materiais.length) return diz('Crie primeiro um material no separador Custos.');
+    des = { vista: 'Frente', ferr: proj.pecas.length ? 'h' : 'v', oque: 'painel', onde: 'fora+', mat: (mat('corpo') || proj.materiais[0]).id, fundo: 0 };
+    modoAntes = modo; modo = 'so'; aba = 'painel'; document.body.classList.add('desenho'); redesenha(); barraDesenho(); cena.desenhar(des.vista);
+  }
+  function fechaDesenho() { if (!des) return; des = null; modo = modoAntes; document.body.classList.remove('desenho'); $('#desb').hidden = $('#desop').hidden = true; cena.desenhar(null); redesenha(); cena.vista('3D'); }
+  function barraDesenho() {
+    const b = $('#desb'), o = $('#desop'), V = D.VISTAS[des.vista], ret = des.ferr === 'ret'; b.hidden = o.hidden = false;
+    if (!mat(des.mat)) des.mat = proj.materiais[0].id;
+    b.innerHTML = `<button data-d="sair" class="forte">Concluir</button>
+      <div class="gr">${Object.keys(D.VISTAS).map(v => `<button data-dv="${v}" aria-pressed="${v === des.vista}">${v}</button>`).join('')}</div>
+      <div class="gr">${Object.entries(FERR).map(([k, t]) => `<button class="fr" data-df="${k}" aria-pressed="${k === des.ferr}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${IC[k]}"/></svg>${t}</button>`).join('')}</div>
+      <button data-d="centrar">Centrar</button>`;
+    o.innerHTML = `<div id="dica"><span>${DICA[des.ferr]}</span></div>` + (des.ferr === 'escolher' ? '' : `<label>Material<select id="d-mat">${opcoes(proj.materiais.map(m => [m.id, m.nome + ' ' + n(m.esp)]), des.mat)}</select></label>`
+      + (ret && des.vista === 'Frente' ? `<label>O que é<select id="d-oque">${opcoes([['painel', 'Painel'], ['porta', 'Porta'], ['costas', 'Costas']], des.oque)}</select></label>` : '')
+      + (ret && (des.vista !== 'Frente' || des.oque === 'painel') ? `<label>Onde fica<select id="d-onde">${opcoes([['fora+', V.fora + ', por fora'], ['face+', V.fora + ', à face'], ['face-', V.dentro + ', à face'], ['fora-', V.dentro + ', por fora']], des.onde)}</select></label>` : '')
+      + (ret ? '' : `<label>${{ x: 'Largura', y: 'Altura', z: 'Profundidade' }[V.p]} (mm)<input id="d-fundo" inputmode="decimal" placeholder="automática" value="${des.fundo ? n(des.fundo) : ''}"></label>`));
+  }
+  function traca(t) {
+    if (!t || !des) { $('#desop').style.visibility = ''; mostraCena(); return; }
+    const m = mat(des.mat) || proj.materiais[0], especial = des.ferr === 'ret' && des.vista === 'Frente' ? des.oque : 'painel';
+    const onde = especial === 'porta' ? 'fora+' : especial === 'costas' ? 'fora-' : des.onde;
+    const r = D.traca({ vista: des.vista, ferr: des.ferr, de: t.de, ate: t.ate, toque: t.toque, tol: t.tol, pecas: proj.pecas, esp: m.esp, onde, fundo: des.fundo });
+    $('#desop').style.visibility = t.fim || t.toque ? '' : 'hidden'; // a legenda sai da frente enquanto se arrasta
+    if (!t.fim) { // vê-se o painel a crescer, já com as medidas
+      if (r.erro) mostraCena(); else cena.mostra({ pecas: [...proj.pecas, { id: '_traco', nome: '', funcao: 'estrutura', mat: m.id, ...r.peca }], sel: '_traco' });
+      return;
+    }
+    if (r.erro) { mostraCena(); return diz(r.erro); }
+    muda(() => {
+      const porta = especial === 'porta', fino = especial === 'costas' || m.esp < 8;
+      const base = porta ? 'Porta' : fino ? (r.peca.tipo === 'frontal' ? 'Costas' : 'Painel fino') : { horizontal: 'Painel deitado', lateral: 'Painel ao alto', frontal: 'Painel de frente' }[r.peca.tipo];
+      let k = 1; while (proj.pecas.some(p => p.nome === base + ' ' + k)) k++;
+      const p = { id: novoId(), nome: base + ' ' + k, ...r.peca, funcao: porta ? 'porta' : fino ? 'costas' : 'estrutura', orla: { ...(porta ? B.VOLTA : fino ? B.SEM : B.FRENTE) }, mat: m.id, oculta: false, modulo: r.modulo };
+      if (porta) { const l = M.limites(proj.pecas.filter(q => (q.modulo || 1) === r.modulo)); p.abre = l && p.x + p.l / 2 > (l.x.min + l.x.max) / 2 + 1 ? 'dir' : 'esq'; }
+      proj.pecas.push(p); sel = p.id; aba = 'painel';
+    });
+  }
+  $('#bDesenhar').onclick = () => abreDesenho();
+  $('#desb').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra();
+    else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; if (mat('corpo')) des.mat = 'corpo'; } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
+    else if (d.df) { des.ferr = d.df; barraDesenho(); mostraCena(); }
+  };
+  $('#desop').addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'd-mat') des.mat = t.value; else if (t.id === 'd-onde') des.onde = t.value;
+    else if (t.id === 'd-oque') { des.oque = t.value; const s = { porta: 'frentes', costas: 'costas', painel: 'corpo' }[t.value]; if (mat(s)) des.mat = s; }
+    else if (t.id === 'd-fundo') { const x = t.value.trim() ? M.leNumero(t.value) : 0; if (!(x >= 0 && x <= 5000)) diz('Medida inválida.'); else des.fundo = x; }
+    barraDesenho();
+  });
+  $('#desop').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('#sep').oninput = e => { sep = +e.target.value; mostraCena(); };
 
   /* ---------- separadores ---------- */
@@ -105,10 +177,10 @@
 
   function vPainel() {
     const p = peca();
-    if (!proj.pecas.length) return `<h2>Projeto vazio</h2><p>Comece por um móvel da biblioteca ou por um painel solto.</p><div class="fila"><button class="p" data-f="biblioteca">Abrir biblioteca</button><button data-f="novoPainel">+ Painel</button></div>`;
+    if (!proj.pecas.length) return `<h2>Projeto vazio</h2><p>Desenhe com o dedo, ou comece por um móvel da biblioteca.</p><div class="fila"><button class="p" data-f="desenhar">Desenhar</button><button data-f="biblioteca">Biblioteca</button><button data-f="novoPainel">+ Painel</button></div>`;
     if (!p) return `<h2>Toque num painel para o dimensionar</h2>${caixaAvisos(F.avisos(proj), 'A verificar')}
       ${modulos().map((m, i) => { const l = M.limites(proj.pecas.filter(q => (q.modulo || 1) === m)); return `<h3>${modulos().length > 1 ? 'Móvel ' + (i + 1) + ': medidas totais' : 'Medidas totais do móvel'}</h3><div class="g3">${[['x', 'Largura'], ['y', 'Altura'], ['z', 'Profundidade']].map(([a, t]) => `<label class="c">${t}<input inputmode="text" id="tot-${m}-${a}" data-tot="${m}|${a}" value="${n(l[a].tam)}"></label>`).join('')}</div>${modulos().length > 1 ? `<div class="fila"><button data-delmod="${m}">Apagar este móvel</button></div>` : ''}`; }).join('')}
-      <div class="fila" style="margin-top:14px"><button class="p" data-f="novoPainel">+ Painel</button><button data-f="biblioteca">+ Móvel</button></div>
+      <div class="fila" style="margin-top:14px"><button class="p" data-f="desenhar">Desenhar</button><button data-f="novoPainel">+ Painel</button><button data-f="biblioteca">+ Móvel</button></div>
       ${proj.pecas.some(q => q.oculta) ? '<button data-f="mostraTudo">Mostrar os painéis escondidos</button>' : ''}
       <p class="sub">Um dedo roda o móvel, dois dedos aproximam. Tocar outra vez no mesmo sítio escolhe o painel que está por trás.</p>`;
     const T = M.TIPOS[p.tipo].rot;
@@ -179,7 +251,7 @@
   /* ---------- ações do painel ---------- */
   const desloca = (d) => muda(() => { const p = peca(); proj.pecas.forEach(q => { if (tudo ? (q.modulo || 1) === (p.modulo || 1) : q === p) for (const a in d) q[a] = M.arred(q[a] + d[a]); }); });
   const ACOES = {
-    biblioteca: () => abreBiblioteca(), novoPainel: () => abrePainel(), encher: () => muda(() => M.encheVao(proj.pecas, sel)),
+    desenhar: () => { if (!des) abreDesenho(); }, biblioteca: () => abreBiblioteca(), novoPainel: () => abrePainel(), encher: () => muda(() => M.encheVao(proj.pecas, sel)),
     mostraTudo: () => muda(() => { proj.pecas.forEach(p => { p.oculta = false; }); }),
     duplicar: () => muda(() => { const p = peca(), q = { ...clona(p), id: novoId(), nome: (p.nome + ' (cópia)').slice(0, 60) }, a = M.eixoDe(p, 'e'); q[a] = M.arred(p[a] + p.e + 50); proj.pecas.push(q); sel = q.id; diz('Cópia feita 50 mm ao lado.'); }),
     esconder: () => muda(() => { const p = peca(); p.oculta = !p.oculta; if (p.oculta) { sel = null; diz('Painel escondido. Continua na lista de corte.'); } }),
@@ -227,7 +299,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 2 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -270,7 +342,7 @@
         const papel = {}; for (const k of ['corpo', 'frentes']) papel[k] = materialCom(mat(k) || proj.materiais[0], bib.med.e); papel.costas = materialCom(mat('costas') || { nome: 'HDF branco', comp: 2750, larg: 1830, veio: false, cor: '#d9d2c3' }, 3);
         r.pecas.forEach(p => { p.id = novoId(); p.modulo = md; p.x = M.arred(p.x + dx); p.y = M.arred(p.y + alto); p.mat = papel[p.mat]; proj.pecas.push(p); });
       });
-      sel = null; aba = 'painel'; fecha(); redesenha(); if (cena) cena.vista('3D');
+      sel = null; aba = 'painel'; fecha(); redesenha(); if (des) { barraDesenho(); cena.enquadra(); } else if (cena) cena.vista('3D');
     }
     else if (d.novop) {
       const [c, l] = ['c', 'l'].map(k => M.leNumero($('#n-' + k).value)), m = mat($('#n-mat').value); if (!(c >= 1 && l >= 1 && c <= 10000 && l <= 10000)) { diz('Verifique as medidas.'); return; }
@@ -298,7 +370,7 @@
   }
   $('#bNovo').onclick = abreBiblioteca; $('#bDes').onclick = () => volta(passado, futuro); $('#bRef').onclick = () => volta(futuro, passado);
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.matches('input') || dlg.open) return; if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? volta(futuro, passado) : volta(passado, futuro); } if (e.key.toLowerCase() === 'y') { e.preventDefault(); volta(futuro, passado); } });
-  $('#bProj').onclick = () => { grava(); abre(`<h2>Projetos</h2><label class="c">Nome deste projeto<input id="pjNome" value="${esc(proj.nome)}" maxlength="80"></label><div class="g2" style="margin-top:10px"><button class="p" data-pj="novo">Projeto novo</button><button data-pj="copia">Duplicar este</button><button data-pj="abreF">Abrir cópia guardada</button><button data-pj="apaga">Apagar este</button></div><h3>Guardados neste aparelho</h3><div class="lst">${Object.entries(guarda.projetos).sort((a, b) => b[1].alterado - a[1].alterado).map(([k, p]) => `<button data-abre="${k}"${k === guarda.atual ? ' disabled' : ''}>${esc(p.nome)} <span class="sub">${p.pecas.length} painéis${k === guarda.atual ? ' · aberto' : ''}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
+  $('#bProj').onclick = () => { fechaDesenho(); grava(); abre(`<h2>Projetos</h2><label class="c">Nome deste projeto<input id="pjNome" value="${esc(proj.nome)}" maxlength="80"></label><div class="g2" style="margin-top:10px"><button class="p" data-pj="novo">Projeto novo</button><button data-pj="copia">Duplicar este</button><button data-pj="abreF">Abrir cópia guardada</button><button data-pj="apaga">Apagar este</button></div><h3>Guardados neste aparelho</h3><div class="lst">${Object.entries(guarda.projetos).sort((a, b) => b[1].alterado - a[1].alterado).map(([k, p]) => `<button data-abre="${k}"${k === guarda.atual ? ' disabled' : ''}>${esc(p.nome)} <span class="sub">${p.pecas.length} painéis${k === guarda.atual ? ' · aberto' : ''}</span></button>`).join('')}</div><button data-fecha>Fechar</button><p class="sub" style="margin-top:10px">${VERSAO}</p>`); };
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const p = limpa(JSON.parse(await f.text())); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
   /* ---------- exportar ---------- */
