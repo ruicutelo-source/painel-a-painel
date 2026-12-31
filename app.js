@@ -302,14 +302,15 @@
     const W = g.mat.comp, H = g.mat.larg, u = Math.max(W, H) / 100, ap = proj.cfg.apara, tx = (x, y, t, s, r, mais = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="#10282d" text-anchor="middle" dominant-baseline="central"${r ? ` transform="rotate(-90 ${x} ${y})"` : ''}${mais}>${t}</text>`;
     const cabe = (w, h, t, max) => { const alto = h > w * 1.3, s = Math.min(max, (alto ? w : h) * 0.4, (alto ? h : w) / (t.length * 0.58)); return { alto, s }; };
     let veio = ''; if (g.mat.veio) for (let y = H / 24; y < H; y += H / 12) veio += `<path d="M0 ${y}q${W / 4} ${u} ${W / 2} 0t${W / 2} 0" stroke="#0003" stroke-width="${u / 5}" fill="none"/>`;
-    return `<p class="sub" style="margin:10px 0 0"><b>Placa ${k + 1} de ${tot}</b> · ${n(W)} × ${n(H)} mm</p><svg class="pl placa" viewBox="${-5 * u} ${-5 * u} ${W + 6 * u} ${H + 6 * u}" role="img" aria-label="Plano de corte da placa ${k + 1}">
+    return `<p class="sub" style="margin:10px 0 0"><b>Placa ${k + 1} de ${tot}</b> · ${n(W)} × ${n(H)} mm</p><svg class="pl placa" viewBox="${-5 * u} ${-5 * u} ${W + 7 * u} ${H + 7 * u}" role="img" aria-label="Plano de corte da placa ${k + 1}">
       <defs><pattern id="sobra" width="${2.4 * u}" height="${2.4 * u}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${2.4 * u}" stroke="#10282d" stroke-opacity=".28" stroke-width="${u / 2.5}"/></pattern></defs>
-      <rect width="${W}" height="${H}" fill="${cor(g.mat.cor)}"/>${veio}<rect width="${W}" height="${H}" fill="none" stroke="#10282d" stroke-width="${u / 2}"/>
+      <rect width="${W}" height="${H}" fill="${cor(g.mat.cor)}"/>${veio}
       ${tx(W / 2, -2.5 * u, n(W), 2.8 * u, 0, ' font-weight="700"')}${tx(-2.5 * u, H / 2, n(H), 2.8 * u, 1, ' font-weight="700"')}
       ${ap ? `<rect x="${ap}" y="${ap}" width="${W - 2 * ap}" height="${H - 2 * ap}" fill="none" stroke="#10282d" stroke-width="${u / 6}" stroke-dasharray="${u} ${u}"/>` : ''}
       ${pl.livres.filter(q => q.w > 60 && q.h > 60).map(q => { const t = 'sobra ' + n(q.w) + ' × ' + n(q.h), c = cabe(q.w, q.h, t, 2.1 * u); return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="url(#sobra)"/>${c.s > 1.1 * u ? tx(q.x + q.w / 2, q.y + q.h / 2, t, c.s, c.alto, ` stroke="#fff" stroke-width="${u / 1.5}" paint-order="stroke"`) : ''}`; }).join('')}
       ${pl.pecas.map(q => { const p = proj.pecas.find(z => z.id === q.id), eu = p.id === sel, t = n(q.w) + ' × ' + n(q.h), cx = q.x + q.w / 2, cy = q.y + q.h / 2, c = cabe(q.w, q.h, t, 2.4 * u), nm = p.nome.length > 22 ? p.nome.slice(0, 21) + '…' : p.nome, d = cabe(q.w, q.h, nm, 1.9 * u), dois = (c.alto ? q.w : q.h) > 7 * u && d.s > u, o = dois ? 1.5 * u : 0;
-        return `<g data-id="${p.id}" style="cursor:pointer"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${eu ? '#7fbdeb' : '#e2f0fb'}" stroke="${eu ? '#1769a8' : '#10282d'}" stroke-width="${eu ? u / 1.6 : u / 5}"/>${c.s > 0.9 * u ? tx(c.alto ? cx + o : cx, c.alto ? cy : cy + o, t, c.s, c.alto, ' font-weight="600"') : ''}${dois ? tx(c.alto ? cx - o : cx, c.alto ? cy : cy - o, esc(nm), d.s, c.alto) : ''}</g>`; }).join('')}</svg>`;
+        return `<g data-id="${p.id}" style="cursor:pointer"><rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${eu ? '#7fbdeb' : '#e2f0fb'}" stroke="${eu ? '#1769a8' : '#000'}" stroke-width="${eu ? u / 1.6 : u / 3.5}"/>${c.s > 0.9 * u ? tx(c.alto ? cx + o : cx, c.alto ? cy : cy + o, t, c.s, c.alto, ' font-weight="600"') : ''}${dois ? tx(c.alto ? cx - o : cx, c.alto ? cy : cy - o, esc(nm), d.s, c.alto) : ''}</g>`; }).join('')}
+      <rect x="${-u / 2}" y="${-u / 2}" width="${W + u}" height="${H + u}" fill="none" stroke="#000" stroke-width="${u}" pointer-events="none"/></svg>`;
   }
   // escolha da medida da placa, já a dizer quantas são precisas com cada uma
   let outraMed = null; const contas = new Map();
@@ -424,7 +425,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 8.3 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 8.4 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

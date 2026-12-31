@@ -39,7 +39,7 @@
       const e = Math.min(LG / g.mat.comp, 118 / g.mat.larg), h = g.mat.larg * e;
       if (y + h + 14 > 284 || i === 0) pag('Plano de corte: ' + g.mat.nome + ' ' + n(g.mat.esp) + ' mm');
       t('Placa ' + (i + 1) + ' de ' + g.placas.length + ' · ' + n(g.mat.comp) + ' x ' + n(g.mat.larg) + ' · serra ' + n(proj.cfg.serra) + ' mm' + (g.mat.veio ? ' · veio ao comprido' : ''), X, y, { s: 9.5 }); y += 3;
-      d.setDrawColor(60); d.setFillColor(232, 236, 235); d.rect(X, y, g.mat.comp * e, h, 'FD');
+      d.setDrawColor(60); d.setFillColor(232, 236, 235); d.rect(X, y, g.mat.comp * e, h, 'F');
       for (const q of pl.pecas) {
         const p = proj.pecas.find(z => z.id === q.id), w = q.w * e, hh = q.h * e, x0 = X + q.x * e, y0 = y + q.y * e;
         d.setFillColor(255, 255, 255); d.rect(x0, y0, w, hh, 'FD');
@@ -48,6 +48,7 @@
         else if (w > 16 && hh > 3) t(corta(med, w - 2, 6), x0 + 1, y0 + hh / 2 + 1, { s: 6 });
         else if (hh > 16 && w > 3) { d.setFontSize(6); d.text(med, x0 + w / 2 + 1, y0 + hh - 1, { angle: 90 }); }
       }
+      d.setDrawColor(0); d.setLineWidth(0.7); d.rect(X, y, g.mat.comp * e, h, 'S'); d.setLineWidth(0.2); // borda da placa bem à vista
       y += h + 9;
     });
 
