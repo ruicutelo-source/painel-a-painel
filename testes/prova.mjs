@@ -37,6 +37,7 @@ try {
   // exportar
   for (const k of ['csv', 'json']) { await clica('#bExp'); await clica(`[data-ex=${k}]`); await dorme(2); await clica('#dlg [data-fecha]'); }
   await clica('#bExp'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
+  await dorme(2); diz(/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'com o PDF aberto, o ícone volta à app');
   const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências', '\n' + dl);
   execSync(`adb pull "/sdcard/Download/Painel a Painel" saida/transferencias`);
   // apagar tudo o que há e repor a cópia

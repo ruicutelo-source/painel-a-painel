@@ -129,7 +129,7 @@ public class Principal extends Activity {
                 u = escreve(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, "Download/" + PASTA, nome, mime, Base64.decode(b64, Base64.DEFAULT));
             } catch (Exception e) { Log.e(LOG, "ficheiro", e); return "Não consegui escrever na pasta Transferências."; }
             if ("application/pdf".equals(mime)) {
-                final Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 runOnUiThread(() -> { try { startActivity(i); } catch (ActivityNotFoundException ignored) { } });
             }
             return "";

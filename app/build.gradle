@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'pt.rui.painelapainel'
     compileSdk 34
-    defaultConfig { applicationId 'pt.rui.painelapainel'; minSdk 29; targetSdk 34; versionCode 100; versionName '10' }
+    defaultConfig { applicationId 'pt.rui.painelapainel'; minSdk 29; targetSdk 34; versionCode 101; versionName '10' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs { create('minha') {
         def f = System.getenv('CHAVE_FICHEIRO')
