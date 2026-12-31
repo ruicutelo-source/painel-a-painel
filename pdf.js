@@ -76,4 +76,56 @@
     const tot = d.getNumberOfPages(); for (let i = 1; i <= tot; i++) { d.setPage(i); t(proj.nome + ' · página ' + i + ' de ' + tot, X + LG, 292, { s: 8, a: 'right' }); }
     return d.output('blob');
   };
+
+  /* ---- Desenho à escala, na folha escolhida: frente, lado e topo ---- */
+  const FOLHAS = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841], A0: [841, 1189] }, ESCALAS = [1, 2, 5, 10, 20, 25, 50, 75, 100];
+  const MG = 12, ROD = 15, ESQ = 22, MEIO = 16; // margens, rodapé, espaço das cotas à esquerda e entre vistas
+  const visiveis = (proj, sem) => proj.pecas.filter(p => !p.oculta && !(sem && (p.funcao === 'porta' || p.funcao === 'frente')));
+  const cabeEm = (l, F0, s, deitada) => { const [w, h] = deitada ? [F0[1], F0[0]] : F0; return ESQ + l.x.tam / s + MEIO + l.z.tam / s <= w - 2 * MG && 7 + l.y.tam / s + 11 + 7 + l.z.tam / s + 4 <= h - 2 * MG - ROD; };
+  // para cada escala diz se cabe e em que posição a folha fica melhor
+  function escalas(proj, folha, sem) {
+    const l = M.limites(visiveis(proj, sem)); if (!l) return [];
+    return ESCALAS.map(s => ({ s, pe: cabeEm(l, FOLHAS[folha], s, false), dt: cabeEm(l, FOLHAS[folha], s, true) })).map(o => ({ s: o.s, cabe: o.pe || o.dt, deitada: !o.pe && o.dt }));
+  }
+  function folhaEscala(proj, folha, s, deitada, sem) {
+    const ps = visiveis(proj, sem), l = M.limites(ps), [w, h] = deitada ? [FOLHAS[folha][1], FOLHAS[folha][0]] : FOLHAS[folha], o = [];
+    const poli = (pts, lw, enche) => o.push({ k: 'p', pts, lw, enche }), linha = (a, b, c, d, lw) => o.push({ k: 'l', a, b, c, d, lw }), txt = (t, x, y, pt, al = 'center', gira = 0, b = 0) => o.push({ k: 't', t, x, y, pt, al, gira, b });
+    const W = l.x.tam / s, H = l.y.tam / s, P = l.z.tam / s, sobraX = w - 2 * MG - (ESQ + W + MEIO + P), sobraY = h - 2 * MG - ROD - (29 + H + P);
+    const x0 = MG + ESQ + sobraX / 2, y0 = MG + 7 + Math.max(0, sobraY / 3), x1 = x0 + W + MEIO, y1 = y0 + H + 18 + Math.max(0, Math.min(12, sobraY / 4));
+    const casco = pts => { const q = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), v = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), meia = r => { const m = []; for (const p of r) { while (m.length > 1 && v(m[m.length - 2], m[m.length - 1], p) <= 1e-9) m.pop(); m.push(p); } m.pop(); return m; }; return [...meia(q), ...meia([...q].reverse())]; };
+    const cantos = p => { const c = M.centro(p), r = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) { const v = { ...c }; [['x', i], ['y', j], ['z', k]].forEach(([a, g]) => { const d = M.dirDe(p, a), t = g * M.tam(p, a) / 2; v.x += d.x * t; v.y += d.y * t; v.z += d.z * t; }); r.push(v); } return r; };
+    // cada vista pinta do mais longe para o mais perto: o que está atrás fica tapado
+    const vista = (f, longe) => [...ps].sort((a, b) => longe(a) - longe(b)).forEach(p => poli(casco(cantos(p).map(f)), 0.25, true));
+    vista(v => [x0 + (v.x - l.x.min) / s, y0 + (l.y.max - v.y) / s], p => M.max(p, 'z'));
+    vista(v => [x1 + (v.z - l.z.min) / s, y0 + (l.y.max - v.y) / s], p => -M.min(p, 'x'));
+    vista(v => [x0 + (v.x - l.x.min) / s, y1 + (v.z - l.z.min) / s], p => M.max(p, 'y'));
+    txt('Frente', x0, y0 - 3, 9, 'left', 0, 1); txt('Lado esquerdo', x1, y0 - 3, 9, 'left', 0, 1); txt('Topo', x0, y1 - 3, 9, 'left', 0, 1);
+    const cotaH = (a, b, y, v, ref) => { linha(a, y, b, y, 0.13); for (const x of [a, b]) { linha(x, ref + 1, x, y + 1.2, 0.1); linha(x - 0.9, y + 0.9, x + 0.9, y - 0.9, 0.3); } txt(n(v), (a + b) / 2, y - 1, 8); };
+    const cotaV = (a, b, x, v, ref, pt = 8) => { linha(x, a, x, b, 0.13); for (const y of [a, b]) { linha(x - 1.2, y, ref - 1, y, 0.1); linha(x - 0.9, y + 0.9, x + 0.9, y - 0.9, 0.3); } if (Math.abs(b - a) > n(v).length * pt * 0.2 + 1) txt(n(v), x - 1, (a + b) / 2, pt, 'center', 90); };
+    cotaH(x0, x0 + W, y0 + H + 6, l.x.tam, y0 + H); cotaH(x1, x1 + P, y0 + H + 6, l.z.tam, y0 + H); cotaV(y0, y0 + H, x0 - 15, l.y.tam, x0 - 7);
+    // alturas livres entre painéis deitados, quando se vê o interior de um só móvel
+    if (new Set(ps.map(p => p.modulo || 1)).size === 1) { const hs = ps.filter(p => p.tipo === 'horizontal' && !M.inclinado(p) && p.funcao !== 'costas').map(p => [p.y, p.y + p.e]).sort((a, b) => a[0] - b[0]).filter((q, i, t) => !i || Math.abs(q[0] - t[i - 1][0]) > 0.5); if (sem && hs.length > 1 && hs.length < 16) for (let i = 1; i < hs.length; i++) { const a = hs[i - 1][1], b = hs[i][0]; if (b - a > 5) cotaV(y0 + (l.y.max - b) / s, y0 + (l.y.max - a) / s, x0 - 6, b - a, x0, 7); } }
+    const yr = h - MG - ROD; linha(MG, yr, w - MG, yr, 0.35); poli([[MG, MG], [w - MG, MG], [w - MG, h - MG], [MG, h - MG]], 0.35, false);
+    const nm = proj.nome.length > 34 ? proj.nome.slice(0, 33) + '...' : proj.nome;
+    txt(nm, MG + 3, yr + 6, 11, 'left', 0, 1); txt(n(l.x.tam) + ' x ' + n(l.y.tam) + ' x ' + n(l.z.tam) + ' mm' + (sem ? ' · sem portas' : ''), MG + 3, yr + 11.5, 8.5, 'left');
+    txt('Escala 1:' + s, w - MG - 3, yr + 6, 12, 'right', 0, 1); txt(folha + ' · ' + new Date().toLocaleDateString('pt-PT'), w - MG - 3, yr + 11.5, 8.5, 'right');
+    const xb = Math.max(MG + 74, w / 2 - 25); linha(xb, yr + 5.5, xb + 50, yr + 5.5, 0.5); linha(xb, yr + 3.5, xb, yr + 7.5, 0.3); linha(xb + 50, yr + 3.5, xb + 50, yr + 7.5, 0.3); txt('Controlo: esta linha mede 50 mm na folha', xb + 25, yr + 11.5, 7);
+    return { w, h, o };
+  }
+  const PT = 0.3528;
+  function svgEscala(f) {
+    const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return `<svg viewBox="0 0 ${f.w} ${f.h}" role="img" aria-label="Folha pronta a imprimir"><rect width="${f.w}" height="${f.h}" fill="#fff"/>${f.o.map(q => q.k === 'p' ? `<polygon points="${q.pts.map(p => p.map(v => v.toFixed(2)).join()).join(' ')}" fill="${q.enche ? '#fff' : 'none'}" stroke="#000" stroke-width="${q.lw}"/>` : q.k === 'l' ? `<line x1="${q.a}" y1="${q.b}" x2="${q.c}" y2="${q.d}" stroke="#000" stroke-width="${q.lw}"/>` : `<text x="${q.x}" y="${q.y}" font-size="${q.pt * PT}" fill="#000" font-family="Arial,sans-serif"${q.b ? ' font-weight="700"' : ''} text-anchor="${{ left: 'start', center: 'middle', right: 'end' }[q.al]}"${q.gira ? ` transform="rotate(-90 ${q.x} ${q.y})"` : ''}>${e(q.t)}</text>`).join('')}</svg>`;
+  }
+  async function pdfEscala(f) {
+    await lib(); const d = new window.jspdf.jsPDF({ unit: 'mm', format: [Math.min(f.w, f.h), Math.max(f.w, f.h)], orientation: f.w > f.h ? 'landscape' : 'portrait' });
+    d.viewerPreferences({ PrintScaling: 'None' }); d.setDrawColor(0); d.setTextColor(0); d.setFillColor(255, 255, 255); d.setLineJoin('round');
+    for (const q of f.o) {
+      if (q.k === 'l') { d.setLineWidth(q.lw); d.line(q.a, q.b, q.c, q.d); }
+      else if (q.k === 'p') { d.setLineWidth(q.lw); d.lines(q.pts.slice(1).map((p, i) => [p[0] - q.pts[i][0], p[1] - q.pts[i][1]]), q.pts[0][0], q.pts[0][1], [1, 1], q.enche ? 'FD' : 'S', true); }
+      else { d.setFont('helvetica', q.b ? 'bold' : 'normal'); d.setFontSize(q.pt); if (q.gira) d.text(String(q.t), q.x, q.y + d.getTextWidth(String(q.t)) / 2, { angle: 90 }); else d.text(String(q.t), q.x, q.y, { align: q.al }); }
+    }
+    return d.output('blob');
+  }
+  window.Escala = { FOLHAS, escalas, folhaEscala, svgEscala, pdfEscala };
 })();

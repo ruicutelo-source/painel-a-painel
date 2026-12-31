@@ -465,7 +465,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 9.3 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 9.4 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -553,6 +553,7 @@
     else if (d.pj === 'copia') { const c = clona(proj); projetoNovo((c.nome + ' (cópia)').slice(0, 80)); proj = { ...c, nome: proj.nome }; grava(); fecha(); redesenha(); }
     else if (d.pj === 'apaga') { if (!d.certo) { b.dataset.certo = 1; b.textContent = 'Toque outra vez para apagar de vez'; return; } delete guarda.projetos[guarda.atual]; const r = Object.keys(guarda.projetos)[0]; if (r) { guarda.atual = r; proj = guarda.projetos[r]; passado = []; futuro = []; sel = null; } else projetoNovo('Projeto novo'); grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
     else if (d.pj === 'abreF') $('#fich').click();
+    else if (d.ex === 'escala') abreEscala();
     else if (d.ex) exporta(d.ex, b);
   });
   dlg.addEventListener('change', e => { if (e.target.id === 'pjNome') { const v = e.target.value.trim(); if (v) muda(() => { proj.nome = v; }); } if (e.target.id === 'n-mat' && e.target.value === '+cat') abreCatalogo(id => abrePainel(id)); if (e.target.id === 'n-tipo') { const T = M.TIPOS[e.target.value].rot; $('#nl-c').firstChild.data = T.c; $('#nl-l').firstChild.data = T.l; } });
@@ -567,13 +568,24 @@
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const p = limpa(JSON.parse(await f.text())); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
   /* ---------- exportar ---------- */
-  $('#bExp').onclick = () => { if (!proj.pecas.length) return diz('Ainda não há nada para exportar.'); abre(`<h2>Exportar</h2><div class="lst">${[['pdf', 'Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos. Serve para imprimir.'], ['csv', 'Lista de corte (Excel)', 'Ficheiro CSV que abre no Excel.'], ['dxf', 'Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], ['json', 'Cópia do projeto', 'Para guardar ou passar a outro aparelho.']].map(([k, t, s]) => `<button data-ex="${k}" style="min-height:62px">${t}<br><span class="sub">${s}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
+  $('#bExp').onclick = () => { if (!proj.pecas.length) return diz('Ainda não há nada para exportar.'); abre(`<h2>Exportar</h2><div class="lst">${[['pdf', 'Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos. Serve para imprimir.'], ['escala', 'Desenho à escala (PDF)', 'Frente, lado e topo com medidas, na folha que escolher: A4, A3, A2, A1 ou A0.'], ['csv', 'Lista de corte (Excel)', 'Ficheiro CSV que abre no Excel.'], ['dxf', 'Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], ['json', 'Cópia do projeto', 'Para guardar ou passar a outro aparelho.']].map(([k, t, s]) => `<button data-ex="${k}" style="min-height:62px">${t}<br><span class="sub">${s}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
+  // desenho à escala: escolhe-se a folha e a escala acerta-se sozinha
+  const esc_ = { folha: 'A4', s: 0, sem: false };
+  function abreEscala() {
+    const E = window.Escala, l = E.escalas(proj, esc_.folha, esc_.sem), boa = l.find(x => x.cabe), v = l.find(x => x.s === esc_.s && x.cabe) || boa; esc_.f = v ? E.folhaEscala(proj, esc_.folha, v.s, v.deitada, esc_.sem) : null; if (v !== l.find(x => x.s === esc_.s)) esc_.s = 0;
+    abre(`<h2>Desenho à escala</h2><div class="g2"><label class="c">Folha<select id="x-folha">${opcoes(Object.entries(E.FOLHAS).map(([k, m]) => [k, k + ' (' + m[0] + ' × ' + m[1] + ' mm)']), esc_.folha)}</select></label><label class="c">Escala<select id="x-s"><option value="0"${esc_.s ? '' : ' selected'}>${boa ? 'Automática: 1:' + boa.s : 'Não cabe'}</option>${l.map(x => `<option value="${x.s}"${x.cabe ? '' : ' disabled'}${x.s === esc_.s ? ' selected' : ''}>1:${x.s}${x.cabe ? '' : ' (não cabe)'}</option>`).join('')}</select></label></div>
+      <label class="v"><input type="checkbox" id="x-sem"${esc_.sem ? ' checked' : ''}> Sem portas nem frentes, para ver o interior</label>
+      <div class="folhinha">${esc_.f ? E.svgEscala(esc_.f) : '<p>O móvel é grande demais para esta folha. Escolha uma folha maior.</p>'}</div>
+      <p class="sub">Ao imprimir, escolha <b>100 %</b> ou <b>Tamanho real</b>, nunca «Ajustar à página». Confirme com uma régua a linha de 50 mm no fundo da folha.</p>
+      <div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="folha"${esc_.f ? '' : ' disabled'}>Guardar PDF</button></div>`);
+  }
+  dlg.addEventListener('change', e => { const t = e.target; if (t.id === 'x-folha') { esc_.folha = t.value; esc_.s = 0; } else if (t.id === 'x-s') esc_.s = +t.value; else if (t.id === 'x-sem') esc_.sem = t.checked; else return; abreEscala(); });
   async function exporta(k, b) {
     b.disabled = true;
     try {
       const nome = (proj.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]/g, '').trim() || 'movel').replace(/\s+/g, '_');
-      const data = k === 'pdf' ? await window.fazPDF(proj, cena && cena.foto()) : new Blob([k === 'csv' ? F.csv(proj) : k === 'dxf' ? F.dxf(proj, F.furacao(proj).furos) : JSON.stringify(proj)], { type: { csv: 'text/csv', dxf: 'application/dxf', json: 'application/json' }[k] });
-      const filename = nome + '.' + k;
+      const data = k === 'folha' ? await window.Escala.pdfEscala(esc_.f) : k === 'pdf' ? await window.fazPDF(proj, cena && cena.foto()) : new Blob([k === 'csv' ? F.csv(proj) : k === 'dxf' ? F.dxf(proj, F.furacao(proj).furos) : JSON.stringify(proj)], { type: { csv: 'text/csv', dxf: 'application/dxf', json: 'application/json' }[k] });
+      const filename = k === 'folha' ? nome + '_escala_' + esc_.folha + '.pdf' : nome + '.' + k;
       if (window.claude && window.claude.use) { const dl = await window.claude.use('downloads'); if (!dl) throw new Error('Aqui não é possível guardar ficheiros.'); await dl.save({ filename, data }); }
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
       diz('Ficheiro ' + filename + ' pronto.');
