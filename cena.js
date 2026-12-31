@@ -76,12 +76,16 @@
       const d = document.createElement('div'); d.className = 'pega'; d.hidden = true; d.title = NOMES[a]; d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 7.5L2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5"/></svg>'; casa.append(d);
       let g = null; const u = new THREE.Vector3(); u[a] = 1;
       prende(d, e => {
-        const l = M.limites(quem()), p0 = new THREE.Vector3(...M.EIXOS.map(b => (l[b].min + l[b].max) / 2 * K)); g = { p0, t0: naReta(e, p0, u), x: e.clientX, y: e.clientY, andou: false };
+        const l = M.limites(quem()), p0 = new THREE.Vector3(...M.EIXOS.map(b => (l[b].min + l[b].max) / 2 * K)); g = { p0, t0: naReta(e, p0, u), x: e.clientX, y: e.clientY, andou: false, desde: Date.now() };
       }, e => {
         if (!g.andou && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3) return;
         const t = naReta(e, g.p0, u); if (t === null || g.t0 === null || Math.abs(t - g.t0) > 30) return;
         g.andou = true; aoMover({ x: 0, y: 0, z: 0, [a]: (t - g.t0) / K }, 9 * mmPx());
-      }, (e, cancela) => aoLargar(g.andou && !cancela));
+      }, (e, cancela) => {
+        aoLargar(g.andou && !cancela);
+        // um toque simples na seta (ou o dedo parado) vale para o painel que ela está a tapar
+        if (!est.sep && !g.andou && !cancela) { const q = alvos(e)[0], id = q && q.object.userData.id; if (id && !quem().some(p => p.id === id) && !(plana && est.ferr)) aoEscolher(id, Date.now() - g.desde > 550); }
+      });
       return { d, a, u };
     });
     // linhas de encaixe, por cima de tudo e nos dois painéis
@@ -153,7 +157,7 @@
         const t = ['x', 'y', 'z'].map(a => M.tam(p, a) * K), sel = p.id === est.sel;
         const clara = est.dentro && (p.funcao === 'porta' || p.funcao === 'frente') && !sel, raioX = !!plana && !sel; // a desenhar, vê-se através dos painéis
         const g = new THREE.BoxGeometry(...t);
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: sel ? '#ff7a1a' : varios.has(p.id) ? '#ffb27a' : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: sel ? '#ff7a1a' : varios.has(p.id) ? '#ff9a4d' : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
         m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
         const f = (est.sep || 0) / 100 * 0.9;
         ['x', 'y', 'z'].forEach((a, i) => { const c = p[a] + M.tam(p, a) / 2; m.position[a] = (c + (c - meio[a]) * f + (p.funcao === 'costas' && a === 'z' ? -250 * f : 0)) * K; });
@@ -181,6 +185,7 @@
     const ponto = e => { const q = rend.domElement.getBoundingClientRect(); cam.updateMatrixWorld(); raio.setFromCamera({ x: (e.clientX - q.left) / q.width * 2 - 1, y: 1 - (e.clientY - q.top) / q.height * 2 }, cam); const o = raio.ray.origin; return { x: o.x / K, y: o.y / K, z: o.z / K }; };
 
     /* toque: um dedo roda, dois aproximam e deslocam */
+    let espera = 0, demorou = false; // dedo parado em cima de um painel: junta-o à escolha
     const dedos = new Map(), raio = new THREE.Raycaster(); let virado = 1, andou = 0, ini = null, arr = null, ultimo = null;
     const alvos = e => {
       const r = rend.domElement.getBoundingClientRect();
@@ -213,6 +218,8 @@
         }
       }
       ini = dedos.size === 2 ? dois() : null;
+      clearTimeout(espera); demorou = false;
+      if (dedos.size === 1 && !plana && !est.sep && e.button === 0) { const h = alvos(e)[0]; if (h) espera = setTimeout(() => { if (dedos.size !== 1 || andou > 8) return; demorou = true; if (navigator.vibrate) navigator.vibrate(25); aoEscolher(h.object.userData.id, true); }, 550); }
     });
     const dois = () => { const [a, b] = [...dedos.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     const desloca = (dx, dy) => { const f = 2 * dist * Math.tan(FOV / 2 * Math.PI / 180) / casa.clientHeight; const r = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), u = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1); alvo.addScaledVector(r, -dx * f).addScaledVector(u, dy * f); };
@@ -230,13 +237,13 @@
       desenha();
     });
     const larga = (e, cancela) => {
-      if (!dedos.delete(e.pointerId)) return; ini = null;
+      if (!dedos.delete(e.pointerId)) return; ini = null; clearTimeout(espera);
       if (traco) { const de = traco; traco = null; aoTracar(cancela ? null : { de, ate: ponto(e), tol: 14 * mmPx(), toque: andou <= 8, fim: true }); return; }
       if (arr) { arr = null; aoLargar(andou > 6 && !cancela); if (andou > 6 || cancela) return; } // um simples toque segue para a escolha
-      if (dedos.size || andou > 10 || cancela) return;
+      if (dedos.size || andou > 10 || cancela || demorou) return;
       const h = plana ? planos(e).map(q => q.id) : [...new Set(alvos(e).map(q => q.object.userData.id))];
       // tocar outra vez no mesmo sítio escolhe o painel que está por trás
-      let i = 0; if (ultimo && Math.hypot(ultimo.x - e.clientX, ultimo.y - e.clientY) < 14 && h.includes(est.sel)) i = (h.indexOf(est.sel) + 1) % h.length;
+      let i = 0; if (!est.multi && ultimo && Math.hypot(ultimo.x - e.clientX, ultimo.y - e.clientY) < 14 && h.includes(est.sel)) i = (h.indexOf(est.sel) + 1) % h.length;
       ultimo = { x: e.clientX, y: e.clientY }; aoEscolher(h[i] || null);
     };
     c.addEventListener('pointerup', e => larga(e, false)); c.addEventListener('pointercancel', e => larga(e, true));
