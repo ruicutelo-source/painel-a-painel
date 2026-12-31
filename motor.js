@@ -68,7 +68,8 @@
       const tiras = outras.filter(q => tira(q) && !atras(q) && (min(q, a) >= t - TOL || ligado(q)));
       const segue = new Set(a !== 'z' ? [] : outras.filter(q => campo(q, a) !== 'e' && !atras(q) && tiras.some(r => min(r, a) - max(q, a) >= -TOL && min(r, a) - max(q, a) <= RECUO && EIXOS.every(b => b === a || cruza(q, r, b)))));
       for (const q of outras) {
-        if (!atras(q) && (min(q, a) >= t - TOL || (tira(q) && ligado(q)))) { q[a] = arred(q[a] + d); mudadas++; }
+        if (!atras(q) && (min(q, a) >= t - TOL || (tira(q) && ligado(q)) || (medida === 'e' && min(q, a) > min(p, a) + TOL))) // o último: frente que começa a meio de uma divisória
+          { q[a] = arred(q[a] + d); mudadas++; }
         else if (ligado(q) || segue.has(q)) {
           const k = campo(q, a);
           q[k] = arred(q[k] + d); mudadas++;
@@ -95,6 +96,34 @@
   }
 
   const cruza = (p, q, a) => Math.min(max(p, a), max(q, a)) - Math.max(min(p, a), min(q, a)) > TOL;
+
+  /* Muda a espessura mantendo as medidas de fora do móvel: o painel engrossa para dentro
+     e quem lhe encosta de topo encurta (ou estica, se ele emagrecer).
+     Com gavetas encostadas, ou se algo ficasse sobreposto, usa a regra geral (o móvel cresce). */
+  function mudaEspessura(lista, id, valor, lado) {
+    valor = arred(valor);
+    const conta = l => sobrepostas(l).length;
+    // cresce para fora, sem mexer em mais nada; em último caso, a regra geral
+    const paraFora = ld => { const r = mudaMedida(lista, id, 'e', valor, 'so', ld); return !r.erro && conta(r.pecas) <= conta(lista) ? r : null; };
+    const geral = () => { const g = mudaMedida(lista, id, 'e', valor, 'ajustar', lado); return !g.erro && conta(g.pecas) > conta(lista) ? paraFora('max') || paraFora('min') || g : g; };
+    if (!(valor >= 1) || valor > 200) return valor > 200 ? { erro: 'A espessura máxima é 200 mm.' } : geral();
+    const pecas = copia(lista), p = pecas.find(q => q.id === id), a = eixoDe(p, 'e'), d = arred(valor - p.e);
+    if (d === 0) return { pecas, mudadas: 0 };
+    const meus = pecas.filter(q => (q.modulo || 1) === (p.modulo || 1)), lim = limites(meus), outros = EIXOS.filter(b => b !== a);
+    if (p.funcao === 'porta' || p.funcao === 'frente') return paraFora('max') || geral(); // as frentes assentam no corpo
+    const emCima = lim[a].max - max(p, a) <= TOL, emBaixo = min(p, a) - lim[a].min <= TOL;
+    const paraMin = emCima && !emBaixo ? true : emBaixo ? false : lado === 'min';
+    const face = paraMin ? min(p, a) : max(p, a), perto = meus.filter(q => q !== p && outros.every(b => cruza(p, q, b)));
+    // a folga das corrediças (na largura) não se pode perder
+    if (a === 'x' && perto.some(q => q.grupo && q.grupo !== p.grupo && Math.min(Math.abs(min(q, a) - face), Math.abs(max(q, a) - face)) <= 20)) return geral();
+    const antes = sobrepostas(pecas).length, toca = perto.filter(q => (q.grupo || '') === (p.grupo || '') && Math.abs((paraMin ? max(q, a) : min(q, a)) - face) <= TOL);
+    if (toca.some(q => campo(q, a) === 'e')) return geral();
+    // outro painel paralelo encostado aos mesmos vizinhos ficava solto: então cresce para fora
+    if (toca.some(q => meus.some(z => z !== p && campo(z, a) === 'e' && Math.abs((paraMin ? min(z, a) : max(z, a)) - face) <= TOL && outros.every(b => cruza(z, q, b))))) return paraFora(paraMin ? 'max' : 'min') || geral();
+    p.e = valor; if (paraMin) p[a] = arred(p[a] - d);
+    for (const q of toca) { const k = campo(q, a); q[k] = arred(q[k] - d); if (!paraMin) q[a] = arred(q[a] + d); if (q[k] < 1) return geral(); }
+    return sobrepostas(pecas).length > antes ? geral() : { pecas, mudadas: 1 + toca.length };
+  }
 
   // Face do obstáculo mais próximo numa direção (sentido +1 ou -1), a partir de uma coordenada
   function obstaculo(pecas, p, a, sentido, desde) {
@@ -149,6 +178,6 @@
   }
   const mostra = n => String(arred(n)).replace('.', ',');
 
-  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaTotal, encosta, encheVao, sobrepostas, area, TOL, leNumero, mostra, arred };
+  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaEspessura, mudaTotal, encosta, encheVao, sobrepostas, area, TOL, leNumero, mostra, arred };
   if (typeof module !== 'undefined') module.exports = raiz.Motor;
 })(typeof window !== 'undefined' ? window : globalThis);

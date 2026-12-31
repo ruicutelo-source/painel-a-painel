@@ -104,7 +104,9 @@
   function furacao(proj) {
     const furos = [], avisos = [], itens = {}, lig = LIGACOES[proj.cfg.ligacao] || LIGACOES.confirmat;
     const conta = (n, q) => { if (n && q) itens[n] = (itens[n] || 0) + q; };
-    const est = proj.pecas.filter(p => (p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e >= 12);
+    const est = proj.pecas.filter(p => (p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e >= 15);
+    if (lig.face) for (const p of proj.pecas) if ((p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e < 15)
+      avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: é fino de mais para esta ligação, por isso não marquei furos nele.');
     const choca = (id, u, v) => furos.some(f => f.peca === id && (f.face === 'A' || f.face === 'B') && Math.hypot(f.u - u, f.v - v) < 14);
 
     if (lig.face) for (const a of est) for (const b of est) {
@@ -149,6 +151,7 @@
       const esq = p.abre !== 'dir', borda = esq ? p.x : p.x + p.l;
       const lat = proj.pecas.filter(q => q.tipo === 'lateral' && q.funcao === 'estrutura' && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
         .sort((a, b) => Math.abs(a.x + a.e / 2 - borda) - Math.abs(b.x + b.e / 2 - borda))[0];
+      if (p.e < 15) avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: a dobradiça de copo normal precisa de uns 15 mm ou mais. Use uma própria para porta fina.');
       const n = numDobradicas(p.c), b = p.c < 300 ? p.c / 4 : 100;
       let ys = Array.from({ length: n }, (_, i) => b + (p.c - 2 * b) * i / (n - 1));
       if (lat) {
@@ -163,7 +166,7 @@
         ys = ys.map(y => { for (const d of [0, 40, -40, 60, -60, 80, -80]) if (y + d > 40 && y + d < p.c - 40 && livre(y + d)) return y + d; avisos.push('Dobradiça de «' + p.nome + '» a ' + M.mostra(y) + ' mm de altura: bate numa prateleira ou noutro furo. Mude-a na obra.'); return y; });
         for (const y of ys) for (const d of [-16, 16]) furos.push({ peca: lat.id, face, u: r1(p.y + y + d - lat.y), v: vz, d: 5, prof: 12 < lat.e - 3 ? 12 : lat.e - 4, tipo: 'Calço da dobradiça' });
       } else avisos.push('«' + p.nome + '»: não há lateral encostada do lado das dobradiças. Marquei só os copos na porta.');
-      for (const y of ys) furos.push({ peca: p.id, face: 'B', u: r1(y), v: r1(esq ? proj.cfg.copo : p.l - proj.cfg.copo), d: 35, prof: Math.min(12.5, p.e - 3), tipo: 'Copo da dobradiça' });
+      for (const y of ys) furos.push({ peca: p.id, face: 'B', u: r1(y), v: r1(esq ? proj.cfg.copo : p.l - proj.cfg.copo), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' });
       conta('Dobradiça de copo 35 mm com calço', n);
       conta('Puxador', 1);
     }
@@ -195,12 +198,12 @@
       const mt = proj.materiais.find(x => x.id === p.mat);
       if (!mt) r.push('«' + p.nome + '» não tem material.');
       else if (mt.esp !== p.e) r.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm, mas o material «' + mt.nome + '» tem ' + M.mostra(mt.esp) + ' mm.');
-      if (p.tipo === 'horizontal' && p.funcao !== 'costas' && p.funcao !== 'gaveta' && p.e < 22 && p.y > 0) {
+      if (p.tipo === 'horizontal' && p.funcao !== 'costas' && p.funcao !== 'gaveta' && p.e < 30 && p.y > 0) {
         // maior distância sem apoio por baixo
         const ap = proj.pecas.filter(q => q !== p && q.tipo !== 'horizontal' && q.funcao !== 'porta' && q.funcao !== 'frente' && q.funcao !== 'costas' && q.y < p.y + 1 && max(q, 'y') >= p.y - 1 && q.z < max(p, 'z') && max(q, 'z') > p.z);
         const cortes = [[p.x - 1, p.x], [p.x + p.c, p.x + p.c + 1], ...ap.map(q => [min(q, 'x'), max(q, 'x')])].sort((a, b) => a[0] - b[0]);
         let fim = p.x, vao = 0; for (const [i, f] of cortes) { vao = Math.max(vao, i - fim); fim = Math.max(fim, f); }
-        if (vao > 900) r.push('«' + p.nome + '» tem ' + M.mostra(Math.min(vao, p.c)) + ' mm sem apoio: com ' + M.mostra(p.e) + ' mm de espessura pode ceder.');
+        if (vao > (p.e <= 13 ? 600 : p.e < 22 ? 900 : 1200)) r.push('«' + p.nome + '» tem ' + M.mostra(Math.min(vao, p.c)) + ' mm sem apoio: com ' + M.mostra(p.e) + ' mm de espessura pode ceder.');
       }
     }
     return [...new Set(r)];
@@ -265,8 +268,8 @@
     return {
       v: 1, nome, pecas: [], precos: {},
       materiais: [
-        { id: 'corpo', nome: 'Melamina branca', esp: 16, comp: 2750, larg: 1830, preco: 0, veio: false, cor: '#eee9df' },
-        { id: 'frentes', nome: 'Melamina madeira', esp: 16, comp: 2750, larg: 1830, preco: 0, veio: true, cor: '#c89560' },
+        { id: 'corpo', nome: 'Melamina branca', linha: 'agl', esp: 16, comp: 2800, larg: 2070, preco: 0, veio: false, cor: '#eee9df' },
+        { id: 'frentes', nome: 'Melamina madeira', linha: 'agl', esp: 16, comp: 2800, larg: 2070, preco: 0, veio: true, cor: '#c89560' },
         { id: 'costas', nome: 'HDF branco', esp: 3, comp: 2750, larg: 1830, preco: 0, veio: false, cor: '#d9d2c3' }
       ],
       cfg: { serra: 4, apara: 10, orla: 1, precoOrla: 0, ligacao: 'confirmat', copo: 22.5 }

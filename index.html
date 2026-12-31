@@ -79,6 +79,7 @@ dialog::backdrop{background:#0008}
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px}
 .mods button{min-height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;line-height:1.15;font-size:15px}
 .mods svg{height:56px;width:100%}.mods button[aria-pressed=true]{border:2px solid var(--ac)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chips button{min-width:52px;padding:0 10px}.chips button[aria-pressed=true]{background:var(--pet);border-color:var(--pet);color:#fff}
 .lst button{width:100%;text-align:start;margin-bottom:6px}
 #aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#10282d;color:#fff;border:1px solid #5b8c95;padding:11px 16px;border-radius:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
 </style>
@@ -113,6 +114,7 @@ dialog::backdrop{background:#0008}
 <script src="motor.js"></script>
 <script src="biblioteca.js"></script>
 <script src="fabrico.js"></script>
+<script src="catalogo.js"></script>
 <script src="desenho.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="cena.js"></script>
