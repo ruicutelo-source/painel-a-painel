@@ -24,6 +24,7 @@
 
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, iman = true, juntos = null, varios = false, menu = null, dentro = false, sep = 0;
+  let rolo = false, grupoRolo = 'Melamina';
   let passado = [], futuro = [], antesArrasto = null;
   let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
@@ -57,6 +58,17 @@
     const m = mat(idMat), r = modo === 'ajustar' ? M.mudaEspessura(proj.pecas, id, m.esp, lado) : M.mudaMedida(proj.pecas, id, 'e', m.esp, modo, lado);
     if (!r.erro) { const p = r.pecas.find(q => q.id === id), antes = K.levaOrla(mat(p.mat)); p.mat = m.id; p.orla = { ...p.orla }; acertaOrla(p); if (!antes && K.levaOrla(m)) p.orla = { ...(p.funcao === 'porta' || p.funcao === 'frente' ? B.VOLTA : p.funcao === 'costas' ? B.SEM : B.FRENTE) }; }
     return r;
+  }
+  // material do rolo, na espessura que o painel já tem
+  function doEstilo([nome, lin, cr, veio], esp) {
+    const fino = esp <= 5 && lin === 'agl', l = K.linha(lin), f = fino ? [2750, 1830] : K.formatos(l, esp)[0] || l.f[0]; if (fino) nome = nome.replace('Melamina', 'HDF');
+    const ja = proj.materiais.find(m => m.nome === nome && m.esp === esp); if (ja) return ja.id;
+    const m = { id: 'm' + novoId(), nome, esp, comp: f[0], larg: f[1], preco: 0, veio: !!veio, cor: cr, ...(fino ? {} : { linha: lin }) }; proj.materiais.push(m); return m.id;
+  }
+  const emCru = esp => doEstilo(K.ESTILOS['Em cru'][esp <= 5 ? 1 : 0], esp);
+  function pinta(p, idMat) { // muda só o material: a medida fica como está
+    const m = mat(idMat), antes = K.levaOrla(mat(p.mat)); p.mat = m.id; p.orla = { ...p.orla }; acertaOrla(p);
+    if (!antes && K.levaOrla(m)) p.orla = { ...(p.funcao === 'porta' || p.funcao === 'frente' ? B.VOLTA : p.funcao === 'costas' ? B.SEM : B.FRENTE) };
   }
   const opMat = v => opcoes(proj.materiais.map(m => [m.id, m.nome + ' ' + n(m.esp) + ' mm']), v) + '<option value="+cat">+ Do catálogo…</option>';
   const chipsEsp = p => { const l = K.linhaDe(mat(p.mat)); return l && l.esp.length > 1 ? `<div class="chips" aria-label="Espessuras do catálogo">${l.esp.map(e => `<button data-esp="${e}" aria-pressed="${e === p.e}">${n(e)}</button>`).join('')}</div>` : ''; };
@@ -130,7 +142,8 @@
     else M.sobrepostas(proj.pecas).flat().forEach(z => maus.add(z.id));
     if (marca && marca.sel !== sel) marca = null;
     const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
-    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /osb|aglomerado|part[ií]culas/i.test(m.nome || '') ? 'lascas' : m.veio ? 'veio' : null; } });
+    if (!aMexer) poeRolo();
+    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo && !des, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
     poePilula(); if (!aMexer) poeAcoes();
   }
   // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
@@ -150,13 +163,35 @@
     const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
     a.dataset.com = p ? 'sim' : 'nao';
     a.innerHTML = p
-      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '') + b('placa', 'Placa')) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
+      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
       : menu === 'mais' ? b('desenhar', 'Desenhar') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
       : menu === 'ver' ? b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) + b('todos', 'Escolher todos') + b('voltar', 'Voltar')
       : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('pecas', 'Planos') + b('ver', 'Ver') : '');
     a.scrollLeft = antes === a.dataset.com ? y : 0;
   }
+  // o rolo: um tabuleiro de materiais que fica aberto enquanto se escolhem painéis
+  function poeRolo() {
+    const t = $('#rolo'), p = peca(); if (!p || des) rolo = false; t.hidden = !rolo; document.body.classList.toggle('rolando', rolo); if (!rolo) return;
+    const m = mat(p.mat) || {}, gs = { ...K.ESTILOS }, usados = proj.materiais.filter(x => proj.pecas.some(q => q.mat === x.id)), n = quaisSao(proj.pecas).size;
+    if (!gs[grupoRolo] && grupoRolo !== 'No projeto') grupoRolo = 'Em cru';
+    const cartao = (nome, cr, veio, k, on) => `<button data-${k} aria-pressed="${on}"><span style="background-color:${cor(cr)}"${veio ? ' class="veio"' : ''}></span>${esc(nome)}</button>`, sc = t.querySelector('.am'), y = sc && sc.dataset.g === grupoRolo ? sc.scrollLeft : 0;
+    t.innerHTML = `<div class="ab">${[...Object.keys(gs), 'No projeto'].map(g => `<button data-gr="${g}" aria-pressed="${g === grupoRolo}">${g}</button>`).join('')}<button data-fr aria-label="Fechar">✕</button></div>
+      <div class="am" data-g="${grupoRolo}">${grupoRolo === 'No projeto' ? usados.map(x => cartao(x.nome + ' ' + M.mostra(x.esp), x.cor, x.veio, `um="${esc(x.id)}"`, x.id === p.mat)).join('') : gs[grupoRolo].map((e, i) => cartao(e[0].replace(/^Melamina /, '').replace(/^./, c => c.toUpperCase()), e[2], e[3], `es="${i}"`, e[0] === m.nome || e[0].replace('Melamina', 'HDF') === m.nome)).join('')}<button data-kat><span class="mais">+</span>Do catálogo</button></div>`;
+    t.querySelector('.am').scrollLeft = y;
+  }
+  $('#rolo').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.gr) { grupoRolo = d.gr; return poeRolo(); }
+    if ('fr' in d) { rolo = false; return mostraCena(); }
+    const ids = quaisSao(proj.pecas), todos = f => muda(() => proj.pecas.forEach(p => { if (ids.has(p.id)) pinta(p, f(p)); }));
+    if ('kat' in d) return abreCatalogo(id => { const m = mat(id), dif = [...ids].some(i => (proj.pecas.find(p => p.id === i) || {}).e !== m.esp); todos(p => materialCom(m, p.e)); if (dif) diz('Material aplicado. Os painéis mantiveram a espessura que tinham.', 6000); });
+    if (d.um) return todos(p => materialCom(mat(d.um), p.e));
+    if (d.es) {
+      const s = K.ESTILOS[grupoRolo][+d.es], l = K.linha(s[1]), fora = [...new Set(proj.pecas.filter(p => ids.has(p.id) && !l.esp.includes(p.e) && !(p.e <= 5 && s[1] === 'agl')).map(p => p.e))];
+      todos(p => doEstilo(s, p.e)); if (fora.length) diz(`«${s[0]}» não costuma vender-se em ${fora.map(M.mostra).join(' e ')} mm. Espessuras habituais: ${l.esp.map(M.mostra).join(', ')}.`, 7000);
+    }
+  };
   function poePilula() {
     const l = $('#pilula'), p = peca(), n = quaisSao(proj.pecas).size, m = p && mat(p.mat); q = quaisSao(proj.pecas), t = M.limites(proj.pecas.filter(z => p ? q.has(z.id) : !z.oculta)); l.hidden = !t; if (!t) return;
     const total = M.mostra(t.x.tam) + ' × ' + M.mostra(t.y.tam) + ' × ' + M.mostra(t.z.tam) + ' mm';
@@ -181,7 +216,8 @@
     else if (k === 'direito') muda(() => { const p = peca(); return M.roda(proj.pecas, sel, p.ang.eixo, -p.ang.g); });
     else if (k === 'unidos') { const u = M.unidos(proj.pecas, sel); if (u.size === 1) diz('Nenhum painel toca neste.'); else escolheMuitos(u); }
     else if (k === 'movel') { const m = peca().modulo || 1; escolheMuitos(proj.pecas.filter(p => (p.modulo || 1) === m).map(p => p.id)); }
-    else if (k === 'medidas' || k === 'placa') { if (k === 'medidas' && document.body.classList.contains('folha') && aba === 'painel') return fechaFolha(); abreFolha('painel'); if (k === 'placa') { const i = $('#pMat'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); } } }
+    else if (k === 'placa') { rolo = !rolo; if (rolo) { const m = mat(peca().mat) || {}; for (const g in K.ESTILOS) if (g !== 'Em cru' && K.ESTILOS[g].some(e => e[0] === m.nome)) grupoRolo = g; } mostraCena(); }
+    else if (k === 'medidas') { if (k === 'medidas' && document.body.classList.contains('folha') && aba === 'painel') return fechaFolha(); abreFolha('painel'); }
     else if (k === 'largar') { sel = null; juntos = null; varios = false; marca = null; redesenha(); }
   };
   $('#vistas').innerHTML = (cena ? cena.vistas : []).map(v => `<button data-v="${v}">${v}</button>`).join('') + '<button data-v="">Centrar</button>';
@@ -201,7 +237,7 @@
     juntos = null; varios = false;
     if (!cena) return diz('Este aparelho não consegue mostrar o desenho.');
     if (!proj.materiais.length) return diz('Crie primeiro um material no separador Custos.');
-    des = { vista: 'Frente', ferr: proj.pecas.length ? 'h' : 'v', oque: 'painel', onde: 'fora+', mat: (mat('corpo') || proj.materiais[0]).id, fundo: 0 };
+    des = { vista: 'Frente', ferr: proj.pecas.length ? 'h' : 'v', oque: 'painel', onde: 'fora+', mat: emCru(16), fundo: 0 };
     modoAntes = modo; modo = 'so'; aba = 'painel'; document.body.classList.add('desenho'); document.body.classList.remove('folha'); redesenha(); barraDesenho(); cena.desenhar(des.vista);
   }
   function fechaDesenho() { if (!des) return; des = null; modo = modoAntes; document.body.classList.remove('desenho'); $('#desb').hidden = $('#desop').hidden = true; cena.desenhar(null); redesenha(); cena.vista('3D'); }
@@ -240,13 +276,13 @@
   $('#desb').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra(); else if (d.d === 'excluir') { if (peca()) ACOES.apagar(); else diz('Toque primeiro em Escolher e depois no painel que quer excluir.'); } else if (d.d === 'medidas') document.body.classList.contains('folha') ? fechaFolha() : abreFolha('painel');
-    else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; if (mat('corpo')) des.mat = 'corpo'; } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
+    else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; des.mat = emCru(16); } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
     else if (d.df) { des.ferr = d.df; barraDesenho(); mostraCena(); }
   };
   $('#desop').addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'd-mat') { if (t.value === '+cat') abreCatalogo(id => { des.mat = id; barraDesenho(); }); else des.mat = t.value; } else if (t.id === 'd-onde') des.onde = t.value;
-    else if (t.id === 'd-oque') { des.oque = t.value; const s = { porta: 'frentes', costas: 'costas', painel: 'corpo' }[t.value]; if (mat(s)) des.mat = s; }
+    else if (t.id === 'd-oque') { des.oque = t.value; des.mat = emCru(t.value === 'costas' ? 3 : 16); }
     else if (t.id === 'd-fundo') { const x = t.value.trim() ? M.leNumero(t.value) : 0; if (!(x >= 0 && x <= 5000)) diz('Medida inválida.'); else des.fundo = x; }
     barraDesenho();
   });
@@ -319,7 +355,7 @@
     const conta = (a, b) => { const k = a + 'x' + b + base; if (!contas.has(k)) { if (contas.size > 200) contas.clear(); const g = F.planoCorte({ ...proj, materiais: [{ ...m, comp: a, larg: b }] })[0]; contas.set(k, !g ? '' : g.naoCabem.length ? ' · não cabe tudo' : ` · ${g.placas.length} ${g.placas.length === 1 ? 'placa' : 'placas'}, aproveita ${Math.round(g.aproveita * 100)} %`); } return contas.get(k); };
     const l = K.linhaDe(m), cat = l ? K.formatos(l, m.esp).map(f => [f[0], f[1]]) : [], eq = (f, a, b) => f[0] === a && f[1] === b, mer = K.MERCADO.filter(f => !cat.some(c => eq(c, ...f))), ja = [...cat, ...mer].some(f => eq(f, m.comp, m.larg)), livre = outraMed === m.id || !ja;
     const ops = fs => fs.map(([a, b]) => `<option value="${a}x${b}"${!livre && eq([a, b], m.comp, m.larg) ? ' selected' : ''}>${n(a)} × ${n(b)}${conta(a, b)}</option>`).join('');
-    return `<label class="c" style="margin-bottom:8px">Medida da placa (mm)<select id="fm-${esc(m.id)}" data-fm="${esc(m.id)}">${cat.length ? `<optgroup label="Catálogo Polyrey">${ops(cat)}</optgroup>` : ''}<optgroup label="Correntes no mercado">${ops(mer)}</optgroup><option value="outra"${livre ? ' selected' : ''}>Outra medida${livre ? ': ' + n(m.comp) + ' × ' + n(m.larg) + conta(m.comp, m.larg) : '…'}</option></select></label>
+    return `<label class="c" style="margin-bottom:8px">Medida da placa (mm)<select id="fm-${esc(m.id)}" data-fm="${esc(m.id)}">${cat.length ? `<optgroup label="${l.livre ? 'Habituais neste material' : 'Catálogo Polyrey'}">${ops(cat)}</optgroup>` : ''}<optgroup label="Correntes no mercado">${ops(mer)}</optgroup><option value="outra"${livre ? ' selected' : ''}>Outra medida${livre ? ': ' + n(m.comp) + ' × ' + n(m.larg) + conta(m.comp, m.larg) : '…'}</option></select></label>
       ${livre ? `<div class="g2"><label class="c">Comprimento (sentido do veio)<input id="mt-${esc(m.id)}-comp" data-mt="${esc(m.id)}|comp" inputmode="decimal" value="${n(m.comp)}"></label><label class="c">Largura<input id="mt-${esc(m.id)}-larg" data-mt="${esc(m.id)}|larg" inputmode="decimal" value="${n(m.larg)}"></label></div>` : ''}`;
   }
   function vCorte() {
@@ -345,7 +381,7 @@
     return `<h2>${cu.total ? euros(cu.total) : 'Escreva os preços para ver o total'}</h2>${cu.total && cu.falta.length ? `<p class="sub">Total incompleto: falta o preço de ${esc(cu.falta.join(', '))}.</p>` : ''}
     <table><thead><tr><th>Artigo</th><th class="n">Qtd</th><th class="n">Total</th></tr></thead><tbody>${cu.linhas.map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${n(l.qtd)} ${l.un}</td><td class="n">${l.total === null ? '—' : euros(l.total)}</td></tr>`).join('')}</tbody></table>
     <h3>Placas</h3>${proj.materiais.map(m => `<div style="border-bottom:1px solid var(--lin);padding-bottom:8px;margin-bottom:10px"><div class="g2"><label class="c">Nome<input id="mt-${esc(m.id)}-nome" data-mt="${esc(m.id)}|nome" value="${esc(m.nome)}" maxlength="60"></label><label class="c">Preço por placa (€)<input id="mt-${esc(m.id)}-preco" data-mt="${esc(m.id)}|preco" inputmode="decimal" value="${m.preco ? String(m.preco).replace('.', ',') : ''}"></label></div><div class="g3"><label class="c">Espessura<input id="mt-${esc(m.id)}-esp" data-mt="${esc(m.id)}|esp" inputmode="decimal" value="${n(m.esp)}"></label><label class="c">Comprimento<input id="mt-${esc(m.id)}-comp" data-mt="${esc(m.id)}|comp" inputmode="decimal" value="${n(m.comp)}"></label><label class="c">Largura<input id="mt-${esc(m.id)}-larg" data-mt="${esc(m.id)}|larg" inputmode="decimal" value="${n(m.larg)}"></label></div><div class="fila"><label class="v"><input type="checkbox" id="mt-${esc(m.id)}-veio" data-mt="${esc(m.id)}|veio"${m.veio ? ' checked' : ''}> Tem veio</label><input type="color" id="mt-${esc(m.id)}-cor" data-mt="${esc(m.id)}|cor" value="${cor(m.cor)}" aria-label="Cor"><button data-delmt="${esc(m.id)}"${proj.pecas.some(p => p.mat === m.id) ? ' disabled title="Está a ser usado"' : ''}>Apagar</button></div></div>`).join('')}
-    <div class="fila"><button class="p" data-f="catalogo">+ Do catálogo Polyrey</button><button data-f="novoMat">+ Outro material</button></div>
+    <div class="fila"><button class="p" data-f="catalogo">+ Do catálogo</button><button data-f="novoMat">+ Outro material</button></div>
     <h3>Outros preços (€)</h3><label class="c">Orla, por metro<input id="cfg-precoOrla" data-cfg="precoOrla" inputmode="decimal" value="${proj.cfg.precoOrla ? String(proj.cfg.precoOrla).replace('.', ',') : ''}"></label>
     ${Object.keys(fu.itens).map((k, i) => `<label class="c" style="margin-top:8px">${esc(k)}, por unidade<input id="pr-${i}" data-pr="${esc(k)}" inputmode="decimal" value="${proj.precos[k] ? String(proj.precos[k]).replace('.', ',') : ''}"></label>`).join('')}`;
   }
@@ -425,17 +461,17 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 8.4 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 9 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
     return `<svg viewBox="${-20} ${-20} ${l.x.tam + 40} ${l.y.tam + 40}" aria-hidden="true">${o.map(p => `<rect x="${p.x}" y="${l.y.max - M.max(p, 'y')}" width="${M.tam(p, 'x')}" height="${M.tam(p, 'y')}" fill="${p.mat === 'frentes' ? '#c89560' : p.funcao === 'costas' ? '#b9c7c5' : '#eee9df'}" stroke="#10282d" stroke-width="${l.y.tam / 90}"/>`).join('')}</svg>`;
   }
   let cat = null;
-  function abreCatalogo(depois) { cat = { depois, linha: 'agl', esp: 16, f: 0, dec: '', veio: false }; desenhaCatalogo(); }
+  function abreCatalogo(depois) { const p = peca(); cat = { depois, linha: 'agl', esp: p && K.linha('agl').esp.includes(p.e) ? p.e : 16, f: 0, dec: '', veio: false }; desenhaCatalogo(); }
   function desenhaCatalogo() {
     const l = K.linha(cat.linha), fs = K.formatos(l, cat.esp), gs = [...new Set(K.LINHAS.map(x => x.g))]; if (cat.f >= fs.length) cat.f = 0;
-    abre(`<h2>Placas do catálogo Polyrey</h2><label class="c">Produto<select id="k-linha">${gs.map(g => `<optgroup label="${g}">${opcoes(K.LINHAS.filter(x => x.g === g).map(x => [x.id, x.nome + ' (' + x.marca + ')']), cat.linha)}</optgroup>`).join('')}</select></label>
+    abre(`<h2>Catálogo de placas</h2><label class="c">Produto<select id="k-linha">${gs.map(g => `<optgroup label="${g}">${opcoes(K.LINHAS.filter(x => x.g === g).map(x => [x.id, x.nome + (x.livre ? '' : ' (' + x.marca + ')')]), cat.linha)}</optgroup>`).join('')}</select></label>
       <h3>Espessura (mm)</h3><div class="chips">${l.esp.map(e => `<button data-ke="${e}" aria-pressed="${e === cat.esp}">${n(e)}</button>`).join('')}</div>${l.nota ? `<p class="sub">${l.nota}</p>` : ''}
       <div class="g2"><label class="c">Formato da placa (mm)<select id="k-f">${opcoes(fs.map((x, i) => [i, x[0] + ' × ' + x[1]]), cat.f)}</select></label><label class="c">Decorativo (opcional)<input id="k-dec" maxlength="30" placeholder="ex.: B070 Blanc Megève" value="${esc(cat.dec)}"></label></div>
       <label class="v"><input type="checkbox" id="k-veio"${cat.veio ? ' checked' : ''}> Tem veio (não rodar no corte)</label>
@@ -444,7 +480,7 @@
   }
   dlg.addEventListener('change', e => {
     const t = e.target; if (!cat || !/^k-/.test(t.id)) return;
-    if (t.id === 'k-linha') { cat.linha = t.value; const es = K.linha(t.value).esp; if (!es.includes(cat.esp)) cat.esp = es.includes(19) ? 19 : es[0]; cat.f = 0; }
+    if (t.id === 'k-linha') { cat.linha = t.value; cat.veio = !!K.linha(t.value).veio; const es = K.linha(t.value).esp; if (!es.includes(cat.esp)) cat.esp = es.includes(19) ? 19 : es[0]; cat.f = 0; }
     else if (t.id === 'k-f') cat.f = +t.value; else if (t.id === 'k-dec') cat.dec = t.value.trim(); else if (t.id === 'k-veio') cat.veio = t.checked;
     if (t.id === 'k-linha') desenhaCatalogo();
   });
@@ -454,7 +490,7 @@
     else if (b.dataset.kok) {
       cat.dec = $('#k-dec').value.trim(); const l = K.linha(cat.linha), f = K.formatos(l, cat.esp)[cat.f], nome = (l.nome + (cat.dec ? ' ' + cat.dec : '')).slice(0, 60), dep = cat.depois;
       let m = proj.materiais.find(x => x.nome === nome && x.esp === cat.esp && x.comp === f[0] && x.larg === f[1] && !!x.veio === cat.veio); const ja = !!m;
-      if (!m) { m = { id: 'm' + novoId(), nome, linha: l.id, esp: cat.esp, comp: f[0], larg: f[1], preco: 0, veio: cat.veio, cor: cat.veio ? '#c89560' : l.cor }; muda(() => { proj.materiais.push(m); }); }
+      if (!m) { m = { id: 'm' + novoId(), nome, linha: l.id, esp: cat.esp, comp: f[0], larg: f[1], preco: 0, veio: cat.veio, cor: cat.veio && !l.veio ? '#c89560' : l.cor }; muda(() => { proj.materiais.push(m); }); }
       const id = m.id; cat = null; fecha(); if (dep) dep(id); diz(ja ? 'Essa placa já estava no projeto.' : nome + ' ' + n(m.esp) + ' mm acrescentada.');
     }
   });
@@ -467,7 +503,7 @@
   }
   function abreMedidas(id) {
     const m = B.MODELOS.find(x => x.id === id); bib = { id, med: { ...m.d } };
-    abre(`<h2>${m.nome}</h2><div id="mIco" style="height:150px;margin-bottom:10px"></div><div class="g3">${['L', 'A', 'P', 'e', ...m.campos].map(k => `<label class="c">${NOMES[k]}${k === 'e' ? `<select id="b-e" data-b="e">${opcoes(K.linha('agl').esp.filter(e => e >= 12).map(e => [e, e + ' mm']), m.d.e)}</select>` : `<input id="b-${k}" data-b="${k}" inputmode="decimal" value="${m.d[k]}">`}</label>`).join('')}</div>
+    abre(`<h2>${m.nome}</h2><div id="mIco" style="height:150px;margin-bottom:10px"></div><div class="g3">${['L', 'A', 'P', 'e', ...m.campos].map(k => `<label class="c">${NOMES[k]}${k === 'e' ? `<select id="b-e" data-b="e">${opcoes(K.linha('aglcru').esp.filter(e => e >= 12).map(e => [e, e + ' mm']), m.d.e)}</select>` : `<input id="b-${k}" data-b="${k}" inputmode="decimal" value="${m.d[k]}">`}</label>`).join('')}</div>
       <p class="sub">Medidas totais em mm, com portas e costas incluídas. Depois altera cada painel à vontade.</p><div class="av" id="bErro" hidden></div>
       <div class="fila">${proj.pecas.length ? '<button class="p" data-cria="junta">Juntar ao lado</button><button data-cria="novo">Projeto novo</button>' : '<button class="p" data-cria="junta">Criar móvel</button>'}</div><button data-f2="bib">Voltar</button>`);
     prova();
@@ -492,8 +528,8 @@
       muda(() => {
         const lim = M.limites(proj.pecas), dx = lim ? lim.x.max : 0, md = Math.max(0, ...proj.pecas.map(p => p.modulo || 1)) + 1, alto = bib.id === 'coz-sup' && lim ? 1400 : 0;
         if (!proj.pecas.length && /^Projeto/.test(proj.nome)) proj.nome = nome;
-        const papel = {}; for (const k of ['corpo', 'frentes']) papel[k] = materialCom(mat(k) || proj.materiais[0], bib.med.e); papel.costas = materialCom(mat('costas') || { nome: 'HDF branco', comp: 2750, larg: 1830, veio: false, cor: '#d9d2c3' }, 3);
-        r.pecas.forEach(p => { p.id = novoId(); p.modulo = md; p.x = M.arred(p.x + dx); p.y = M.arred(p.y + alto); p.mat = papel[p.mat]; proj.pecas.push(p); });
+        const papel = { corpo: emCru(bib.med.e), costas: emCru(3) }; papel.frentes = papel.corpo;
+        r.pecas.forEach(p => { p.id = novoId(); p.modulo = md; p.x = M.arred(p.x + dx); p.y = M.arred(p.y + alto); p.mat = papel[p.mat]; acertaOrla(p); proj.pecas.push(p); });
       });
       sel = null; aba = 'painel'; fecha(); redesenha(); if (des) { barraDesenho(); cena.enquadra(); } else if (cena) cena.vista('3D');
     }
@@ -544,7 +580,7 @@
   if (guarda.atual && guarda.projetos[guarda.atual]) proj = guarda.projetos[guarda.atual];
   else {
     projetoNovo('Armário de exemplo');
-    B.cria('arrumos', {}).pecas.forEach(p => { proj.pecas.push({ ...p, id: novoId(), modulo: 1 }); }); grava();
+    B.cria('arrumos', {}).pecas.forEach(p => { const q = { ...p, id: novoId(), modulo: 1, mat: p.mat === 'costas' ? 'costas' : 'corpo' }; acertaOrla(q); proj.pecas.push(q); }); grava();
   }
   redesenha(); if (cena) cena.vista('3D');
   if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

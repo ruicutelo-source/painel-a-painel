@@ -20,7 +20,8 @@
     const graos = {}, grao = k => graos[k] || (graos[k] = (() => {
       const t = document.createElement('canvas'), g = t.getContext('2d'); let s = 7; const ale = () => (s = (s * 16807) % 2147483647) / 2147483647; t.width = 256; t.height = 512; g.fillStyle = '#f1f1f1'; g.fillRect(0, 0, 256, 512);
       if (k === 'veio') for (let i = 0; i < 150; i++) { const x = ale() * 256, o = ale() * 6.28, a = 1 + ale() * 5; g.strokeStyle = `rgba(${ale() < 0.7 ? '60,40,20' : '255,255,255'},${0.05 + ale() * 0.16})`; g.lineWidth = 0.6 + ale() * 2.4; for (const d of [-256, 0, 256]) { g.beginPath(); for (let y = 0; y <= 512; y += 16) g.lineTo(x + d + Math.sin(y / 512 * 6.2832 + o) * a, y); g.stroke(); } }
-      else for (let i = 0; i < 1500; i++) { const c = ale(); g.fillStyle = c < 0.5 ? `rgba(90,60,25,${0.08 + ale() * 0.22})` : `rgba(255,250,235,${0.12 + ale() * 0.3})`; g.save(); g.translate(ale() * 256, ale() * 512); g.rotate(ale() * 3.14); g.fillRect(-9, -2.500, 10 + ale() * 16, 3 + ale() * 5); g.restore(); }
+      else if (k === 'fino') for (let i = 0; i < 9000; i++) { g.fillStyle = ale() < 0.55 ? `rgba(80,55,25,${0.05 + ale() * 0.13})` : `rgba(255,250,235,${0.08 + ale() * 0.2})`; g.fillRect(ale() * 256, ale() * 512, 1 + ale() * 3, 1 + ale() * 3); }
+      else for (let i = 0; i < 1500; i++) { const c = ale(); g.fillStyle = c < 0.5 ? `rgba(110,72,25,${0.05 + ale() * 0.15})` : `rgba(255,250,235,${0.12 + ale() * 0.3})`; g.save(); g.translate(ale() * 256, ale() * 512); g.rotate(ale() * 3.14); g.fillRect(-9, -2.500, 10 + ale() * 16, 3 + ale() * 5); g.restore(); }
       const x = new THREE.CanvasTexture(t); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; return x;
     })());
     // cada face leva a madeira à escala real, com o veio no sentido certo
@@ -103,7 +104,10 @@
     const NS = 'http://www.w3.org/2000/svg', linhas = document.createElementNS(NS, 'svg'); linhas.setAttribute('class', 'linhas'); casa.insertBefore(linhas, rend.domElement.nextSibling);
     const letreiro = document.createElement('div'); letreiro.className = 'encaixe'; letreiro.hidden = true; casa.append(letreiro);
     function poeLinhas(w, h) {
-      const ms = est.sep || traco ? [] : est.marcas || []; linhas.replaceChildren(); letreiro.hidden = !ms.length; if (!ms.length) return;
+      const ms = est.sep || traco || est.pintar ? [] : est.marcas || []; linhas.replaceChildren();
+      const g0 = est.pintar && !est.sep ? quem() : []; // com o rolo vê-se o material; a escolha fica só contornada a azul
+      if (g0.length && g0.length < 9) for (const p of g0) { const ct = V3(M.centro(p)).multiplyScalar(K), q = {}; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const l of [-1, 1]) { const v = ct.clone(); [['x', i], ['y', j], ['z', l]].forEach(([a, s]) => v.addScaledVector(V3(M.dirDe(p, a)), s * M.tam(p, a) / 2 * K)); v.project(cam); q[[i, j, l]] = [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+        const ks = Object.keys(q); for (const a of ks) for (const b of ks) if (a < b && a.split(',').filter((z, i) => z !== b.split(',')[i]).length === 1) { const l = document.createElementNS(NS, 'line'); [['x1', q[a][0]], ['y1', q[a][1]], ['x2', q[b][0]], ['y2', q[b][1]], ['stroke', '#1479d6'], ['stroke-width', 3]].forEach(([n, v]) => l.setAttribute(n, v)); linhas.append(l); } } letreiro.hidden = !ms.length; if (!ms.length) return;
       const ja = new Set(), v = new THREE.Vector3(), COR = { encostado: '#0fb765', chao: '#0fb765' };
       const faz = (p, m) => {
         const k = [p.id, m.a, m.f].join(); if (ja.has(k)) return; ja.add(k);
@@ -135,7 +139,7 @@
       const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = new THREE.Vector3(...M.EIXOS.map(a => (l[a].min + l[a].max) / 2 * K)), c0 = px(ct);
       let topo = c0.y, dir = c0.x;
       for (const i of ['min', 'max']) for (const j of ['min', 'max']) for (const k of ['min', 'max']) { const o = px(new THREE.Vector3(l.x[i] * K, l.y[j] * K, l.z[k] * K)); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
-      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (plana ? alto('desop') : alto('baixo') + alto('acoes')) - 34; // zona sem botões
+      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (plana ? alto('desop') : Math.max(alto('baixo'), alto('rolo')) + alto('acoes')) - 34; // zona sem botões
       const olha = cam.getWorldDirection(new THREE.Vector3()), poeX = v => Math.max(22, Math.min(w - 22, v)), poeY = v => Math.max(cimo, Math.min(fundo, v));
       let ladoZ = 0;
       for (const a of ['y', 'z', 'x']) {
@@ -168,8 +172,8 @@
         const t = ['x', 'y', 'z'].map(a => M.tam(p, a) * K), sel = p.id === est.sel;
         const clara = est.dentro && (p.funcao === 'porta' || p.funcao === 'frente') && !sel, raioX = !!plana && !sel; // a desenhar, vê-se através dos painéis
         const g = new THREE.BoxGeometry(...t), tipoG = p.id !== '_traco' && est.grao ? est.grao(p) : null; if (tipoG) vesteUV(g, t, ['x', 'y', 'z'].indexOf(M.eixoDe(p, p.veioL ? 'l' : 'c')));
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ fog: false, color: maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: est.pintar && p.id !== '_traco' ? (est.cor(p) || '#ddccaa') : sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ fog: false, color: est.pintar && (sel || varios.has(p.id)) ? '#1479d6' : maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
         const f = (est.sep || 0) / 100 * 0.9;
         ['x', 'y', 'z'].forEach((a, i) => { const c = p[a] + M.tam(p, a) / 2; m.position[a] = (c + (c - meio[a]) * f + (p.funcao === 'costas' && a === 'z' ? -250 * f : 0)) * K; });
         if (M.inclinado(p)) m.rotation[p.ang.eixo] = p.ang.g * Math.PI / 180;

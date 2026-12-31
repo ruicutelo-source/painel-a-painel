@@ -48,6 +48,9 @@ p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
 #acoes button[aria-pressed=true]{background:color-mix(in srgb,#2f8fd8 20%,transparent)}#acoes i{flex:none;width:1px;background:var(--lin);margin:8px 5px}
 #acoes.calmo{justify-content:center;gap:10px}#acoes.calmo button{flex:0 0 auto;min-width:92px}
 body.desenho #acoes{display:none}
+#rolo{position:absolute;left:0;right:0;bottom:71px;z-index:4;background:var(--bg);border-top:1px solid var(--lin);box-shadow:0 -3px 10px #0002}#rolo .ab{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--lin)}#rolo .ab button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;flex:none}#rolo .ab button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}#rolo .ab [data-fr]{margin-left:auto;font-size:19px}
+#rolo .am{display:flex;gap:4px;overflow-x:auto;padding:8px}#rolo .am button{flex:none;width:92px;padding:6px 4px;border:2px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;font-size:13px;line-height:1.15}#rolo .am button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}
+#rolo span{width:58px;height:58px;border-radius:10px;border:1px solid #0005;display:grid;place-items:center;font-size:28px}#rolo span.veio{background-image:repeating-linear-gradient(92deg,#0000 0 5px,#0002 5px 6px,#0000 6px 11px,#fff2 11px 12px)}
 #cena button,#lsep{background:#fff;color:#10282d;border:1px solid #d3dada;min-height:44px;border-radius:10px;font-size:15px;box-shadow:0 1px 3px #0000001f}
 #cena button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#241000}
 #modos label{display:flex;align-items:center;gap:8px;padding:0 10px}#modos input[type=range]{width:90px;min-height:30px;padding:0;accent-color:var(--ac)}
@@ -97,6 +100,7 @@ dialog::backdrop{background:#0008}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chips button{min-width:52px;padding:0 10px}.chips button[aria-pressed=true]{background:var(--pet);border-color:var(--pet);color:#fff}
 .lst button{width:100%;text-align:start;margin-bottom:6px}
 #aviso{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#10282d;color:#fff;border:1px solid #5b8c95;padding:11px 16px;border-radius:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+body.rolando #aviso{bottom:auto;top:130px}
 </style>
 <header id="topo">
   <button id="bProj" title="Projetos">Painel a Painel</button>
@@ -118,6 +122,7 @@ dialog::backdrop{background:#0008}
     <div id="desb" hidden></div>
     <div id="desop" hidden></div>
   </section>
+  <div id="rolo" aria-label="Materiais" hidden></div>
   <nav id="acoes" aria-label="Ferramentas"></nav>
   </div>
   <section id="lado">

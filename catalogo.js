@@ -2,6 +2,13 @@
    f: formatos [comprimento, largura, só estas espessuras]. orla: false = não leva orla (compactos e tampos prontos). */
 (function (raiz) {
   const LINHAS = [
+    // placas correntes no mercado (não são do catálogo Polyrey)
+    { id: 'aglcru', g: 'Em cru', nome: 'Aglomerado em cru', marca: 'corrente', livre: true, esp: [8, 10, 12, 16, 19, 22, 25, 30], f: [[2800, 2070], [2440, 1220]], orla: false, cor: '#dcc398' },
+    { id: 'mdfcru', g: 'Em cru', nome: 'MDF em cru', marca: 'corrente', livre: true, esp: [3, 5, 8, 10, 12, 16, 19, 22, 25, 30], f: [[2800, 2070], [2440, 1220]], orla: false, cor: '#c7a878' },
+    { id: 'contra', g: 'Em cru', nome: 'Contraplacado', marca: 'corrente', livre: true, esp: [5, 10, 12, 15, 18, 21], f: [[2500, 1220], [2440, 1220]], orla: false, veio: true, cor: '#e0c08a' },
+    { id: 'osb', g: 'Em cru', nome: 'OSB', marca: 'corrente', livre: true, esp: [9, 12, 15, 18, 22], f: [[2500, 1250], [2440, 1220]], orla: false, cor: '#d6ab5e' },
+    { id: 'macica', g: 'Madeira', nome: 'Madeira maciça', marca: 'corrente', livre: true, esp: [16, 18, 20, 22, 27, 30, 40], f: [[2500, 1220], [2440, 597]], orla: false, veio: true, cor: '#d9ab6c' },
+    { id: 'folh', g: 'Madeira', nome: 'Folheado de madeira', marca: 'corrente', livre: true, esp: [10, 16, 19, 22], f: [[2440, 1220]], orla: true, veio: true, cor: '#c4955a' },
     { id: 'agl', g: 'Melamina', nome: 'Melamina aglomerado', marca: 'Panoprey', esp: [8, 12, 16, 19, 25, 30], f: [[2800, 2070]], orla: true, cor: '#eee9df' },
     { id: 'mdf', g: 'Melamina', nome: 'Melamina MDF', marca: 'Panoprey MDF', esp: [12, 16, 19], f: [[2800, 2070]], orla: true, cor: '#eee9df' },
     { id: 'touch', g: 'Melamina', nome: 'Acrílico mate Touch', marca: 'Panoprey Touch', esp: [19], f: [[2800, 2070]], orla: true, cor: '#dcdcd8' },
@@ -18,6 +25,12 @@
     { id: 'wet', g: 'Revestimento de parede', nome: 'Painel estanque', marca: 'Wetwall Nuance', esp: [11.7], f: [[2600, 1200], [2600, 600]], orla: false, cor: '#c9d3d4' },
     { id: 'alloy', g: 'Revestimento de parede', nome: 'Alumínio composto', marca: 'Alloy', esp: [4], f: [[3050, 750]], orla: false, cor: '#aeb3b5' }
   ];
+  // o que o rolo oferece: [nome, linha, cor, tem veio]
+  const ESTILOS = {
+    'Em cru': [['Aglomerado em cru', 'aglcru', '#dcc398', 0], ['MDF em cru', 'mdfcru', '#c7a878', 0], ['Contraplacado', 'contra', '#e0c08a', 1], ['OSB', 'osb', '#d6ab5e', 0]],
+    'Madeira': [['Pinho maciço', 'macica', '#e5bf80', 1], ['Carvalho maciço', 'macica', '#c69a62', 1], ['Faia maciça', 'macica', '#dcae7e', 1], ['Castanho maciço', 'macica', '#a87443', 1], ['Nogueira maciça', 'macica', '#7a5236', 1], ['Folheado de carvalho', 'folh', '#c9a26d', 1], ['Folheado de faia', 'folh', '#e0b88c', 1], ['Folheado de nogueira', 'folh', '#805940', 1]],
+    'Melamina': [['Melamina branca', 'agl', '#f4f2ec', 0], ['Melamina bege', 'agl', '#e2d6bf', 0], ['Melamina cinza claro', 'agl', '#c9cccc', 0], ['Melamina cinza', 'agl', '#8f9595', 0], ['Melamina antracite', 'agl', '#474c50', 0], ['Melamina preta', 'agl', '#232527', 0], ['Melamina madeira', 'agl', '#c89560', 1], ['Melamina carvalho claro', 'agl', '#dcc19a', 1], ['Melamina nogueira', 'agl', '#80583a', 1], ['Melamina wengué', 'agl', '#4b352b', 1], ['Melamina azul', 'agl', '#4d7390', 0], ['Melamina verde', 'agl', '#728a70', 0], ['Melamina vermelha', 'agl', '#a8382f', 0]]
+  };
   // medidas de placa correntes no mercado, para qualquer material
   const MERCADO = [[2800, 2070], [2750, 1830], [3050, 1220], [2500, 1250], [2500, 1220], [2440, 1220], [2440, 597], [1200, 600]];
   const linha = id => LINHAS.find(l => l.id === id);
@@ -26,6 +39,6 @@
   const linhaDe = m => m && (linha(m.linha) || (!m.linha && /^melamina/i.test(m.nome) ? linha('agl') : null));
   // compactos não se orlam; chapas muito finas também não
   const levaOrla = m => !m || (m.esp >= 5 && !(linha(m.linha) && !linha(m.linha).orla));
-  raiz.Catalogo = { LINHAS, MERCADO, linha, formatos, linhaDe, levaOrla };
+  raiz.Catalogo = { LINHAS, MERCADO, ESTILOS, linha, formatos, linhaDe, levaOrla };
   if (typeof module !== 'undefined') module.exports = raiz.Catalogo;
 })(typeof window !== 'undefined' ? window : globalThis);

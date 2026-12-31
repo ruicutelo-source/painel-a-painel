@@ -269,9 +269,9 @@
     return {
       v: 1, nome, pecas: [], precos: {},
       materiais: [
-        { id: 'corpo', nome: 'Melamina branca', linha: 'agl', esp: 16, comp: 2800, larg: 2070, preco: 0, veio: false, cor: '#eee9df' },
-        { id: 'frentes', nome: 'Melamina madeira', linha: 'agl', esp: 16, comp: 2800, larg: 2070, preco: 0, veio: true, cor: '#c89560' },
-        { id: 'costas', nome: 'HDF branco', esp: 3, comp: 2750, larg: 1830, preco: 0, veio: false, cor: '#d9d2c3' }
+        // tudo nasce em cru; o material escolhe-se depois, com o rolo
+        { id: 'corpo', nome: 'Aglomerado em cru', linha: 'aglcru', esp: 16, comp: 2800, larg: 2070, preco: 0, veio: false, cor: '#dcc398' },
+        { id: 'costas', nome: 'MDF em cru', linha: 'mdfcru', esp: 3, comp: 2800, larg: 2070, preco: 0, veio: false, cor: '#c7a878' }
       ],
       cfg: { serra: 4, apara: 10, orla: 1, precoOrla: 0, ligacao: 'confirmat', copo: 22.5 }
     };
