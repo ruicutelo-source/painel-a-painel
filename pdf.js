@@ -105,27 +105,55 @@
     cotaH(x0, x0 + W, y0 + H + 6, l.x.tam, y0 + H); cotaH(x1, x1 + P, y0 + H + 6, l.z.tam, y0 + H); cotaV(y0, y0 + H, x0 - 15, l.y.tam, x0 - 7);
     // alturas livres entre painéis deitados, quando se vê o interior de um só móvel
     if (new Set(ps.map(p => p.modulo || 1)).size === 1) { const hs = ps.filter(p => p.tipo === 'horizontal' && !M.inclinado(p) && p.funcao !== 'costas').map(p => [p.y, p.y + p.e]).sort((a, b) => a[0] - b[0]).filter((q, i, t) => !i || Math.abs(q[0] - t[i - 1][0]) > 0.5); if (sem && hs.length > 1 && hs.length < 16) for (let i = 1; i < hs.length; i++) { const a = hs[i - 1][1], b = hs[i][0]; if (b - a > 5) cotaV(y0 + (l.y.max - b) / s, y0 + (l.y.max - a) / s, x0 - 6, b - a, x0, 7); } }
-    const yr = h - MG - ROD; linha(MG, yr, w - MG, yr, 0.35); poli([[MG, MG], [w - MG, MG], [w - MG, h - MG], [MG, h - MG]], 0.35, false);
-    const nm = proj.nome.length > 34 ? proj.nome.slice(0, 33) + '...' : proj.nome;
-    txt(nm, MG + 3, yr + 6, 11, 'left', 0, 1); txt(n(l.x.tam) + ' x ' + n(l.y.tam) + ' x ' + n(l.z.tam) + ' mm' + (sem ? ' · sem portas' : ''), MG + 3, yr + 11.5, 8.5, 'left');
-    txt('Escala 1:' + s, w - MG - 3, yr + 6, 12, 'right', 0, 1); txt(folha + ' · ' + new Date().toLocaleDateString('pt-PT'), w - MG - 3, yr + 11.5, 8.5, 'right');
-    const xb = Math.max(MG + 74, w / 2 - 25); linha(xb, yr + 5.5, xb + 50, yr + 5.5, 0.5); linha(xb, yr + 3.5, xb, yr + 7.5, 0.3); linha(xb + 50, yr + 3.5, xb + 50, yr + 7.5, 0.3); txt('Controlo: esta linha mede 50 mm na folha', xb + 25, yr + 11.5, 7);
+    rodape(proj.nome, n(l.x.tam) + ' x ' + n(l.y.tam) + ' x ' + n(l.z.tam) + ' mm' + (sem ? ' · sem portas' : ''), s, folha, w, h, { poli, linha, txt });
     return { w, h, o };
+  }
+  function rodape(nome, sub, s, folha, w, h, { poli, linha, txt }) { // moldura, legenda e linha de controlo
+    const yr = h - MG - ROD, xb = Math.max(MG + 74, w / 2 - 25), nm = nome.length > 34 ? nome.slice(0, 33) + '...' : nome;
+    linha(MG, yr, w - MG, yr, 0.35); poli([[MG, MG], [w - MG, MG], [w - MG, h - MG], [MG, h - MG]], 0.35, false);
+    txt(nm, MG + 3, yr + 6, 11, 'left', 0, 1); txt(sub, MG + 3, yr + 11.5, 8, 'left');
+    txt('Escala 1:' + s, w - MG - 3, yr + 6, 12, 'right', 0, 1); txt(folha + ' · ' + new Date().toLocaleDateString('pt-PT'), w - MG - 3, yr + 11.5, 8.5, 'right');
+    linha(xb, yr + 5.5, xb + 50, yr + 5.5, 0.5); linha(xb, yr + 3.5, xb, yr + 7.5, 0.3); linha(xb + 50, yr + 3.5, xb + 50, yr + 7.5, 0.3); txt('Controlo: esta linha mede 50 mm na folha', xb + 25, yr + 11.5, 7);
+  }
+  /* Planos de corte à escala: uma placa por folha, todas na mesma escala */
+  const placasDe = proj => F.planoCorte(proj).flatMap(g => g.placas.map((pl, k) => ({ g, pl, k, tot: g.placas.length })));
+  function escalasCorte(proj, folha) {
+    const ps = placasDe(proj), [a, b] = FOLHAS[folha]; if (!ps.length) return [];
+    const ok = (s, w, h) => ps.every(({ g }) => 14 + g.mat.comp / s + 4 <= w - 2 * MG && 14 + g.mat.larg / s + 4 <= h - 2 * MG - ROD);
+    return ESCALAS.map(s => { const pe = ok(s, a, b), dt = ok(s, b, a); return { s, cabe: pe || dt, deitada: !pe && dt }; });
+  }
+  function folhasCorte(proj, folha, s, deitada) {
+    const [w, h] = deitada ? [FOLHAS[folha][1], FOLHAS[folha][0]] : FOLHAS[folha];
+    return placasDe(proj).map(({ g, pl, k, tot }) => {
+      const o = [], m = g.mat, W = m.comp / s, H = m.larg / s;
+      const poli = (pts, lw, enche) => o.push({ k: 'p', pts, lw, enche }), linha = (a, b, c, d, lw) => o.push({ k: 'l', a, b, c, d, lw }), txt = (t, x, y, pt, al = 'center', gira = 0, b = 0) => o.push({ k: 't', t, x, y, pt, al, gira, b });
+      const x0 = MG + 14 + (w - 2 * MG - 18 - W) / 2, y0 = MG + 14 + Math.max(0, (h - 2 * MG - ROD - 18 - H) / 3), ret = (q, lw, cor) => { const a = x0 + q.x / s, b = y0 + q.y / s, c = a + q.w / s, d = b + q.h / s; poli([[a, b], [c, b], [c, d], [a, d]], lw, cor); };
+      // texto do tamanho que couber na peça, ao alto se ela for estreita
+      const escreve = (q, linhas, max) => { const a = q.w / s, b = q.h / s, alto = b > a * 1.3, comp = alto ? b : a, larg = alto ? a : b, L = linhas.filter(Boolean); let us = L; const mede = v => Math.min(max, (larg - 0.8) / (v.length * 0.44), (comp - 1.5) / (Math.max(...v.map(t => t.length)) * 0.2)); if (us.length > 1 && mede(us) < 5) us = [L[L.length - 1]]; const pt = mede(us); if (pt < 3) return; const cx = x0 + (q.x + q.w / 2) / s, cy = y0 + (q.y + q.h / 2) / s, pas = pt * 0.42; us.forEach((t, i) => { const d = (i - (us.length - 1) / 2) * pas + pt * 0.12; txt(t, alto ? cx + d : cx, alto ? cy : cy + d, pt, 'center', alto ? 90 : 0, i === us.length - 1 && us.length + L.length > 2 ? 1 : 0); }); };
+      ret({ x: 0, y: 0, w: m.comp, h: m.larg }, 0.1, '#e9ecec');
+      for (const q of pl.livres) if (q.w > 60 && q.h > 60) escreve(q, ['sobra ' + n(q.w) + ' x ' + n(q.h)], 8);
+      for (const q of pl.pecas) { const p = proj.pecas.find(z => z.id === q.id); ret(q, 0.25, true); escreve(q, [p.nome, n(q.w) + ' x ' + n(q.h)], 11); }
+      ret({ x: 0, y: 0, w: m.comp, h: m.larg }, 0.7, false);
+      const yc = y0 - 4, xc = x0 - 4; linha(x0, yc, x0 + W, yc, 0.13); for (const x of [x0, x0 + W]) { linha(x, yc - 1.2, x, y0 - 0.8, 0.1); linha(x - 0.9, yc + 0.9, x + 0.9, yc - 0.9, 0.3); } txt(n(m.comp), x0 + W / 2, yc - 1, 9, 'center', 0, 1);
+      linha(xc, y0, xc, y0 + H, 0.13); for (const y of [y0, y0 + H]) { linha(xc - 1.2, y, x0 - 0.8, y, 0.1); linha(xc - 0.9, y + 0.9, xc + 0.9, y - 0.9, 0.3); } txt(n(m.larg), xc - 1, y0 + H / 2, 9, 'center', 90, 1);
+      const tit = m.nome + ' ' + n(m.esp) + ' mm'; rodape(tit, 'Placa ' + (k + 1) + ' de ' + tot + ' · serra ' + n(proj.cfg.serra) + ' mm' + (m.veio ? ' · veio ao comprido' : ''), s, folha, w, h, { poli, linha, txt });
+      return { w, h, o };
+    });
   }
   const PT = 0.3528;
   function svgEscala(f) {
     const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return `<svg viewBox="0 0 ${f.w} ${f.h}" role="img" aria-label="Folha pronta a imprimir"><rect width="${f.w}" height="${f.h}" fill="#fff"/>${f.o.map(q => q.k === 'p' ? `<polygon points="${q.pts.map(p => p.map(v => v.toFixed(2)).join()).join(' ')}" fill="${q.enche ? '#fff' : 'none'}" stroke="#000" stroke-width="${q.lw}"/>` : q.k === 'l' ? `<line x1="${q.a}" y1="${q.b}" x2="${q.c}" y2="${q.d}" stroke="#000" stroke-width="${q.lw}"/>` : `<text x="${q.x}" y="${q.y}" font-size="${q.pt * PT}" fill="#000" font-family="Arial,sans-serif"${q.b ? ' font-weight="700"' : ''} text-anchor="${{ left: 'start', center: 'middle', right: 'end' }[q.al]}"${q.gira ? ` transform="rotate(-90 ${q.x} ${q.y})"` : ''}>${e(q.t)}</text>`).join('')}</svg>`;
+    return `<svg viewBox="0 0 ${f.w} ${f.h}" role="img" aria-label="Folha pronta a imprimir"><rect width="${f.w}" height="${f.h}" fill="#fff"/>${f.o.map(q => q.k === 'p' ? `<polygon points="${q.pts.map(p => p.map(v => v.toFixed(2)).join()).join(' ')}" fill="${q.enche === true ? '#fff' : q.enche || 'none'}" stroke="#000" stroke-width="${q.lw}"/>` : q.k === 'l' ? `<line x1="${q.a}" y1="${q.b}" x2="${q.c}" y2="${q.d}" stroke="#000" stroke-width="${q.lw}"/>` : `<text x="${q.x}" y="${q.y}" font-size="${q.pt * PT}" fill="#000" font-family="Arial,sans-serif"${q.b ? ' font-weight="700"' : ''} text-anchor="${{ left: 'start', center: 'middle', right: 'end' }[q.al]}"${q.gira ? ` transform="rotate(-90 ${q.x} ${q.y})"` : ''}>${e(q.t)}</text>`).join('')}</svg>`;
   }
-  async function pdfEscala(f) {
-    await lib(); const d = new window.jspdf.jsPDF({ unit: 'mm', format: [Math.min(f.w, f.h), Math.max(f.w, f.h)], orientation: f.w > f.h ? 'landscape' : 'portrait' });
+  async function pdfEscala(fs) {
+    const f = fs[0]; await lib(); const d = new window.jspdf.jsPDF({ unit: 'mm', format: [Math.min(f.w, f.h), Math.max(f.w, f.h)], orientation: f.w > f.h ? 'landscape' : 'portrait' });
     d.viewerPreferences({ PrintScaling: 'None' }); d.setDrawColor(0); d.setTextColor(0); d.setFillColor(255, 255, 255); d.setLineJoin('round');
-    for (const q of f.o) {
+    fs.forEach((f, i) => { if (i) d.addPage([Math.min(f.w, f.h), Math.max(f.w, f.h)], f.w > f.h ? 'landscape' : 'portrait'); for (const q of f.o) {
       if (q.k === 'l') { d.setLineWidth(q.lw); d.line(q.a, q.b, q.c, q.d); }
-      else if (q.k === 'p') { d.setLineWidth(q.lw); d.lines(q.pts.slice(1).map((p, i) => [p[0] - q.pts[i][0], p[1] - q.pts[i][1]]), q.pts[0][0], q.pts[0][1], [1, 1], q.enche ? 'FD' : 'S', true); }
+      else if (q.k === 'p') { d.setLineWidth(q.lw); if (q.enche) d.setFillColor(q.enche === true ? '#ffffff' : q.enche); d.lines(q.pts.slice(1).map((p, i) => [p[0] - q.pts[i][0], p[1] - q.pts[i][1]]), q.pts[0][0], q.pts[0][1], [1, 1], q.enche ? 'FD' : 'S', true); }
       else { d.setFont('helvetica', q.b ? 'bold' : 'normal'); d.setFontSize(q.pt); if (q.gira) d.text(String(q.t), q.x, q.y + d.getTextWidth(String(q.t)) / 2, { angle: 90 }); else d.text(String(q.t), q.x, q.y, { align: q.al }); }
-    }
+    } });
     return d.output('blob');
   }
-  window.Escala = { FOLHAS, escalas, folhaEscala, svgEscala, pdfEscala };
+  window.Escala = { FOLHAS, escalas, folhaEscala, escalasCorte, folhasCorte, svgEscala, pdfEscala };
 })();
