@@ -147,7 +147,7 @@
     const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
     a.dataset.com = p ? 'sim' : 'nao';
     a.innerHTML = p
-      ? (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('apagar', 'Apagar') + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '') + b('placa', 'Placa')) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
+      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '') + b('placa', 'Placa')) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : b('desenhar', 'Desenhar', undefined, 'cheio') + b('painel', '+ Painel') + (ha ? '<i></i>' + grupo + '<i></i>' + b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) : '') + '<i></i>' + b('pecas', 'Peças') + b('corte', 'Corte') + b('furos', 'Furos') + b('custos', 'Custos');
     a.scrollLeft = antes === a.dataset.com ? y : 0;
   }
@@ -201,7 +201,7 @@
     b.innerHTML = `<button data-d="sair" class="forte">Concluir</button>
       <div class="gr">${Object.keys(D.VISTAS).map(v => `<button data-dv="${v}" aria-pressed="${v === des.vista}">${v}</button>`).join('')}</div>
       <div class="gr">${Object.entries(FERR).map(([k, t]) => `<button class="fr" data-df="${k}" aria-pressed="${k === des.ferr}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${IC[k]}"/></svg>${t}</button>`).join('')}</div>
-      <button data-d="centrar">Centrar</button><button data-d="medidas">Medidas</button>`;
+      <button data-d="centrar">Centrar</button><button data-d="medidas">Medidas</button><button data-d="excluir" class="mau">Excluir</button>`;
     o.innerHTML = `<div id="dica"><span>${DICA[des.ferr]}</span></div>` + (des.ferr === 'escolher' ? '' : `<label>Material<select id="d-mat">${opMat(des.mat)}</select></label>`
       + (ret && des.vista === 'Frente' ? `<label>O que é<select id="d-oque">${opcoes([['painel', 'Painel'], ['porta', 'Porta'], ['costas', 'Costas']], des.oque)}</select></label>` : '')
       + (ret && (des.vista !== 'Frente' || des.oque === 'painel') ? `<label>Onde fica<select id="d-onde">${opcoes([['fora+', V.fora + ', por fora'], ['face+', V.fora + ', à face'], ['face-', V.dentro + ', à face'], ['fora-', V.dentro + ', por fora']], des.onde)}</select></label>` : '')
@@ -229,7 +229,7 @@
   }
   $('#desb').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra(); else if (d.d === 'medidas') document.body.classList.contains('folha') ? fechaFolha() : abreFolha('painel');
+    if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra(); else if (d.d === 'excluir') { if (peca()) ACOES.apagar(); else diz('Toque primeiro em Escolher e depois no painel que quer excluir.'); } else if (d.d === 'medidas') document.body.classList.contains('folha') ? fechaFolha() : abreFolha('painel');
     else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; if (mat('corpo')) des.mat = 'corpo'; } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
     else if (d.df) { des.ferr = d.df; barraDesenho(); mostraCena(); }
   };
@@ -342,7 +342,7 @@
       sel = ns; juntos = js.size > 1 ? novos : null; diz(js.size > 1 ? js.size + ' painéis copiados para o lado.' : 'Cópia feita 50 mm ao lado.');
     }),
     esconder: () => muda(() => { const p = peca(); p.oculta = !p.oculta; if (p.oculta) { sel = null; diz('Painel escondido. Continua na lista de corte.'); } }),
-    apagar: () => muda(() => { const js = quaisSao(proj.pecas); proj.pecas = proj.pecas.filter(p => !js.has(p.id)); sel = null; juntos = null; diz(js.size > 1 ? js.size + ' painéis apagados. Pode anular com ↶.' : 'Painel apagado. Pode anular com ↶.'); }),
+    apagar: () => muda(() => { const js = quaisSao(proj.pecas); proj.pecas = proj.pecas.filter(p => !js.has(p.id)); sel = null; juntos = null; diz(js.size > 1 ? js.size + ' painéis excluídos. Pode anular com ↶.' : 'Painel excluído. Pode anular com ↶.'); }),
     catalogo: () => abreCatalogo(),
     novoMat: () => muda(() => { proj.materiais.push({ id: 'm' + novoId(), nome: 'Novo material', esp: 19, comp: 2750, larg: 1830, preco: 0, veio: false, cor: '#c9b48e' }); })
   };
@@ -393,7 +393,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 8 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 8.1 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
