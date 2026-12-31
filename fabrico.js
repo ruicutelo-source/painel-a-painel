@@ -53,9 +53,9 @@
       const W = mat.comp - 2 * apara, H = mat.larg - 2 * apara, naoCabem = [], itens = [];
       for (const p of pcs) {
         const k = corteDe(p, orla), roda = !mat.veio || !!p.semVeio;
-        const cabe = (k.c <= W && k.l <= H) || (roda && k.l <= W && k.c <= H);
+        const [kw, kh] = p.veioL ? [k.l, k.c] : [k.c, k.l], cabe = (kw <= W && kh <= H) || (roda && kh <= W && kw <= H);
         if (!cabe || p.e !== mat.esp) { naoCabem.push(p); continue; }
-        itens.push({ id: p.id, w: k.c, h: k.l, roda });
+        itens.push(p.veioL ? { id: p.id, w: k.l, h: k.c, roda } : { id: p.id, w: k.c, h: k.l, roda }); // w segue o veio da placa
       }
       let melhor = [];
       if (itens.length) {
@@ -104,8 +104,9 @@
   function furacao(proj) {
     const furos = [], avisos = [], itens = {}, lig = LIGACOES[proj.cfg.ligacao] || LIGACOES.confirmat;
     const conta = (n, q) => { if (n && q) itens[n] = (itens[n] || 0) + q; };
-    const est = proj.pecas.filter(p => (p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e >= 15);
-    if (lig.face) for (const p of proj.pecas) if ((p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e < 15)
+    const est = proj.pecas.filter(p => (p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e >= 15 && !M.inclinado(p));
+    for (const p of proj.pecas) if (M.inclinado(p)) avisos.push('«' + p.nome + '» está inclinado ' + M.mostra(Math.abs(p.ang.g)) + '°: não marquei furos nele, e os topos que encostam podem precisar de corte em ângulo.');
+    if (lig.face) for (const p of proj.pecas) if (!M.inclinado(p) && (p.funcao === 'estrutura' || p.funcao === 'gaveta') && p.e < 15)
       avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: é fino de mais para esta ligação, por isso não marquei furos nele.');
     const choca = (id, u, v) => furos.some(f => f.peca === id && (f.face === 'A' || f.face === 'B') && Math.hypot(f.u - u, f.v - v) < 14);
 
@@ -147,9 +148,9 @@
     }
 
     // Dobradiças de copo 35 mm
-    for (const p of proj.pecas.filter(q => q.funcao === 'porta' && q.tipo === 'frontal')) {
+    for (const p of proj.pecas.filter(q => q.funcao === 'porta' && q.tipo === 'frontal' && !M.inclinado(q))) {
       const esq = p.abre !== 'dir', borda = esq ? p.x : p.x + p.l;
-      const lat = proj.pecas.filter(q => q.tipo === 'lateral' && q.funcao === 'estrutura' && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
+      const lat = proj.pecas.filter(q => q.tipo === 'lateral' && !M.inclinado(q) && q.funcao === 'estrutura' && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
         .sort((a, b) => Math.abs(a.x + a.e / 2 - borda) - Math.abs(b.x + b.e / 2 - borda))[0];
       if (p.e < 15) avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: a dobradiça de copo normal precisa de uns 15 mm ou mais. Use uma própria para porta fina.');
       const n = numDobradicas(p.c), b = p.c < 300 ? p.c / 4 : 100;
@@ -172,9 +173,9 @@
     }
 
     // Prateleiras móveis: suportes de 5 mm, com três alturas
-    for (const p of proj.pecas.filter(q => q.funcao === 'movel' && q.tipo === 'horizontal')) {
+    for (const p of proj.pecas.filter(q => q.funcao === 'movel' && q.tipo === 'horizontal' && !M.inclinado(q))) {
       for (const [borda, dir] of [[p.x, -1], [p.x + p.c, 1]]) {
-        const lat = proj.pecas.find(q => q.tipo === 'lateral' && q.funcao === 'estrutura' && Math.abs((dir < 0 ? max(q, 'x') : q.x) - borda) <= 3 && q.y < p.y && max(q, 'y') > p.y && q.z < max(p, 'z') && max(q, 'z') > p.z);
+        const lat = proj.pecas.find(q => q.tipo === 'lateral' && !M.inclinado(q) && q.funcao === 'estrutura' && Math.abs((dir < 0 ? max(q, 'x') : q.x) - borda) <= 3 && q.y < p.y && max(q, 'y') > p.y && q.z < max(p, 'z') && max(q, 'z') > p.z);
         if (!lat) { avisos.push('«' + p.nome + '»: não encontrei lateral para os suportes do lado ' + (dir < 0 ? 'esquerdo' : 'direito') + '.'); continue; }
         for (const z of [p.z + 40, max(p, 'z') - 40]) for (const d of [-32, 0, 32]) {
           const u = r1(p.y - 2.5 + d - lat.y);
@@ -198,7 +199,7 @@
       const mt = proj.materiais.find(x => x.id === p.mat);
       if (!mt) r.push('«' + p.nome + '» não tem material.');
       else if (mt.esp !== p.e) r.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm, mas o material «' + mt.nome + '» tem ' + M.mostra(mt.esp) + ' mm.');
-      if (p.tipo === 'horizontal' && p.funcao !== 'costas' && p.funcao !== 'gaveta' && p.e < 30 && p.y > 0) {
+      if (p.tipo === 'horizontal' && !M.inclinado(p) && p.funcao !== 'costas' && p.funcao !== 'gaveta' && p.e < 30 && p.y > 0) {
         // maior distância sem apoio por baixo
         const ap = proj.pecas.filter(q => q !== p && q.tipo !== 'horizontal' && q.funcao !== 'porta' && q.funcao !== 'frente' && q.funcao !== 'costas' && q.y < p.y + 1 && max(q, 'y') >= p.y - 1 && q.z < max(p, 'z') && max(q, 'z') > p.z);
         const cortes = [[p.x - 1, p.x], [p.x + p.c, p.x + p.c + 1], ...ap.map(q => [min(q, 'x'), max(q, 'x')])].sort((a, b) => a[0] - b[0]);

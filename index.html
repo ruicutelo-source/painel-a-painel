@@ -35,8 +35,12 @@ p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
 #corpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,400px);min-height:0}
 #cena{position:relative;background:var(--pet);overflow:hidden;min-height:0}
 #cena canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#vistas,#modos{position:absolute;left:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
-#vistas{top:8px}#modos{bottom:8px;right:8px;align-items:center}
+#vistas,#modos{display:flex;gap:6px;flex-wrap:wrap}#vistas{position:absolute;left:8px;z-index:3}
+#baixo{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;z-index:3;pointer-events:none}#modos>*{pointer-events:auto}
+#vistas{top:8px}#modos{align-items:center}@media(max-width:480px){#modos{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#modos>*{flex:none}}
+#acoes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;max-width:max-content}#acoes::-webkit-scrollbar{display:none}
+#cena #acoes button{pointer-events:auto;flex:none;background:#fff;color:#10282d;border-color:#fff;padding:0 12px;font-weight:600}#cena #acoes button[aria-pressed=true]{background:#ffb27a;border-color:#ffb27a}
+body.desenho #acoes{display:none}
 #cena button,#modos label{background:#0f3038;color:#eef5f3;border:1px solid #3c6a73;min-height:40px;border-radius:8px;font-size:15px}
 #cena button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#241000}
 #modos label{display:flex;align-items:center;gap:8px;padding:0 10px}#modos input[type=range]{width:90px;min-height:30px;padding:0;accent-color:var(--ac)}
@@ -49,7 +53,8 @@ p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
 #desop{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;z-index:3;pointer-events:none}#desop label{pointer-events:auto;color:#eef5f3;font-size:13px;background:#0f3038;border:1px solid #3c6a73;border-radius:8px;padding:3px 8px 5px}
 #desop select,#desop input{min-height:38px;width:auto;max-width:190px;background:#17414a;color:#eef5f3;border-color:#3c6a73;display:block;padding:0 6px}#desop input{width:112px}
 #dica{flex-basis:100%;display:flex}#dica span{color:#eef5f3;font-size:14px;background:#0f3038e0;border-radius:8px;padding:5px 10px}
-.pega{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;touch-action:none;cursor:grab;z-index:2}.pega::after{content:"";width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid #ff7a1a}
+.pega,.gira{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;touch-action:none;cursor:grab;z-index:2}.gira{width:48px;height:48px}
+.pega svg{width:34px;height:34px;padding:5px 3px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0007;fill:none;stroke:#10282d;stroke-width:2.4}.gira svg{width:46px;height:46px;padding:9px;background:#fff;border-radius:50%;box-shadow:0 1px 6px #0008;fill:none;stroke:#c24f00;stroke-width:2.4}
 body.desenho #vistas,body.desenho #modos{display:none}
 #carrega{position:absolute;inset:0;display:grid;place-items:center;color:#eef5f3}
 #lado{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--lin)}
@@ -57,7 +62,7 @@ body.desenho #vistas,body.desenho #modos{display:none}
 #abas button{flex:1;padding:0 4px;border:0;border-radius:0;background:none;border-bottom:3px solid transparent}
 #abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
 #painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
-@media(max-width:760px),(orientation:portrait){#corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}body.desenho #corpo{grid-template-rows:64% minmax(0,1fr)}#lado{border-left:0;border-top:1px solid var(--lin)}}
+@media(max-width:760px),(orientation:portrait){#corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:56% minmax(0,1fr)}body.desenho #corpo{grid-template-rows:64% minmax(0,1fr)}#lado{border-left:0;border-top:1px solid var(--lin)}}
 @media(max-width:480px){#desb button.fr svg{display:none}#desop select{max-width:150px}#topo button.tx{padding:0 9px}#cena button{padding:0 8px;font-size:14px}#modos label{padding:0 8px;font-size:14px}#modos input[type=range]{width:52px}}
 .fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
 .med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
@@ -94,12 +99,13 @@ dialog::backdrop{background:#0008}
   <section id="cena" aria-label="Desenho em 3D">
     <div id="carrega">A preparar o desenho em 3D…</div>
     <div id="vistas"></div>
+    <div id="baixo"><div id="acoes" hidden></div>
     <div id="modos">
       <button id="bDesenhar" class="forte">Desenhar</button>
-      <button id="bMover" aria-pressed="false">Mover</button>
+      <button id="bIman" aria-pressed="true">Íman</button>
       <button id="bDentro" aria-pressed="false">Por dentro</button>
       <label>Separar <input type="range" id="sep" min="0" max="100" value="0"></label>
-    </div>
+    </div></div>
     <div id="desb" hidden></div>
     <div id="desop" hidden></div>
   </section>
