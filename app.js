@@ -130,16 +130,39 @@
     else M.sobrepostas(proj.pecas).flat().forEach(z => maus.add(z.id));
     if (marca && marca.sel !== sel) marca = null;
     const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
-    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor) });
-    if (!aMexer) poeAcoes();
+    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /osb|aglomerado|part[ií]culas/i.test(m.nome || '') ? 'lascas' : m.veio ? 'veio' : null; } });
+    poePilula(); if (!aMexer) poeAcoes();
   }
+  // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
+  const abreFolha = a => { aba = a; document.body.classList.add('folha'); redesenha(); $('#painel').scrollTop = 0; }, fechaFolha = () => { document.body.classList.remove('folha'); mostraCena(); };
+  const ICO = {
+    desenhar: 'M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3', painel: 'M4 4h11v16H4zM19.500 9v6M16.500 12h6', varios: 'M4 4h7v7H4zM13 13h7v7h-7zM15 7.500l2 2 4-4M3 17l2 2 4-4', todos: 'M3 3h3M10 3h4M18 3h3v3M21 10v4M21 18v3h-3M14 21h-4M6 21H3v-3M3 14v-4M3 6V3M8 8h8v8H8z',
+    dentro: 'M4 3h16v18H4zM12 3v18M4 9h8M4 15h8', separar: 'M9 5H4v14h5M15 5h5v14h-5M12 8v8', pecas: 'M8 6h13M8 12h13M8 18h13M3.500 6h.01M3.500 12h.01M3.500 18h.01', corte: 'M3 4h18v16H3zM11 4v16M11 13h10', furos: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M8.500 15.500h.01M15.500 15.500h.01', custos: 'M17 6.500A7 7 0 1 0 17 17.500M3.500 10.500h9M3.500 13.500h9',
+    medidas: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4', apagar: 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7', duplicar: 'M8 8h12v12H8zM16 8V4H4v12h4', rodar: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', direito: 'M4 20h16M12 16V4M8 8l4-4 4 4', placa: 'M4 4h14v5H4zM18 6.500h3V12h-9v3M10.500 15h3v6h-3z', unidos: 'M4 4h7v16H4zM11 12h9v8h-9z', movel: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500', largar: 'M6 6l12 12M18 6L6 18'
+  };
   function poeAcoes() {
-    const a = $('#acoes'), p = peca(); a.hidden = !proj.pecas.length || !!des; if (a.hidden) return;
-    const n = quaisSao(proj.pecas).size, mods = new Set(proj.pecas.map(q => q.modulo || 1)).size, todos = n === proj.pecas.length;
-    a.innerHTML = `<button data-ac="varios" aria-pressed="${varios}">${varios ? 'Vários (' + n + ')' : 'Escolher vários'}</button><button data-ac="todos" aria-pressed="${todos}">Todos</button>` + (!p ? '' : `${mods > 1 ? '<button data-ac="movel">Este móvel</button>' : ''}<button data-ac="unidos">Os unidos</button><button data-ac="apagar">Apagar</button><button data-ac="duplicar">Duplicar</button>${n > 1 ? '' : '<button data-ac="rodar">Rodar 90°</button>' + (M.inclinado(p) ? '<button data-ac="direito">Endireitar</button>' : '') + '<button data-ac="medidas">Medidas</button><button data-ac="placa">Placa</button>'}<button data-ac="largar">Largar</button>`);
+    const a = $('#acoes'), p = peca(); if (des) return;
+    const n = quaisSao(proj.pecas).size, mods = new Set(proj.pecas.map(q => q.modulo || 1)).size, ha = proj.pecas.length > 0;
+    const b = (k, t, on, c) => `<button data-ac="${k}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`;
+    const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
+    a.dataset.com = p ? 'sim' : 'nao';
+    a.innerHTML = p
+      ? (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('apagar', 'Apagar') + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '') + b('placa', 'Placa')) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
+      : b('desenhar', 'Desenhar', undefined, 'cheio') + b('painel', '+ Painel') + (ha ? '<i></i>' + grupo + '<i></i>' + b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) : '') + '<i></i>' + b('pecas', 'Peças') + b('corte', 'Corte') + b('furos', 'Furos') + b('custos', 'Custos');
+    a.scrollLeft = antes === a.dataset.com ? y : 0;
   }
+  function poePilula() {
+    const l = $('#pilula'), p = peca(), n = quaisSao(proj.pecas).size, m = p && mat(p.mat); l.hidden = !p; if (!p) return;
+    l.textContent = n > 1 ? n + ' painéis' : M.mostra(p.c) + ' × ' + M.mostra(p.l) + ' × ' + M.mostra(p.e) + ' mm' + (M.inclinado(p) ? ' · ' + M.mostra(p.ang.g) + '°' : '') + (m ? ' · ' + m.nome : '');
+  }
+  $('#pilula').onclick = () => document.body.classList.contains('folha') && aba === 'painel' ? fechaFolha() : abreFolha('painel');
   $('#acoes').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ac;
+    if (k === 'desenhar') return abreDesenho();
+    if (k === 'painel') return ACOES.novoPainel();
+    if (k === 'dentro') { dentro = !dentro; return mostraCena(); }
+    if (k === 'separar') { const l = $('#lsep'); l.hidden = !l.hidden; sep = l.hidden ? 0 : 35; $('#sep').value = sep; return mostraCena(); }
+    if (ABAS[k]) return document.body.classList.contains('folha') && aba === k ? fechaFolha() : abreFolha(k);
     if (k === 'varios') { varios = !varios; if (varios) diz('Toque nos painéis para os juntar. Toque outra vez num para o tirar.'); return mostraCena(); }
     if (k === 'todos') return escolheMuitos(proj.pecas.map(p => p.id));
     if (!peca()) return;
@@ -148,13 +171,12 @@
     else if (k === 'direito') muda(() => { const p = peca(); return M.roda(proj.pecas, sel, p.ang.eixo, -p.ang.g); });
     else if (k === 'unidos') { const u = M.unidos(proj.pecas, sel); if (u.size === 1) diz('Nenhum painel toca neste.'); else escolheMuitos(u); }
     else if (k === 'movel') { const m = peca().modulo || 1; escolheMuitos(proj.pecas.filter(p => (p.modulo || 1) === m).map(p => p.id)); }
-    else if (k === 'medidas' || k === 'placa') { aba = 'painel'; redesenha(); const i = $(k === 'placa' ? '#pMat' : '#m-c'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); } }
+    else if (k === 'medidas' || k === 'placa') { if (k === 'medidas' && document.body.classList.contains('folha') && aba === 'painel') return fechaFolha(); abreFolha('painel'); if (k === 'placa') { const i = $('#pMat'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); } } }
     else if (k === 'largar') { sel = null; juntos = null; varios = false; marca = null; redesenha(); }
   };
   $('#vistas').innerHTML = (cena ? cena.vistas : []).map(v => `<button data-v="${v}">${v}</button>`).join('') + '<button data-v="">Centrar</button>';
   $('#vistas').onclick = e => { const b = e.target.closest('button'); if (b && cena) b.dataset.v ? cena.vista(b.dataset.v) : cena.enquadra(); };
   $('#bIman').onclick = e => { iman = !iman; e.currentTarget.setAttribute('aria-pressed', iman); diz(iman ? 'Íman ligado: encosta aos vizinhos, de 5 em 5 mm e de 5 em 5 graus.' : 'Íman desligado: movimento livre, ao milímetro e ao grau.'); };
-  $('#bDentro').onclick = e => { dentro = !dentro; e.currentTarget.setAttribute('aria-pressed', dentro); mostraCena(); };
 
   /* ---------- desenhar com o dedo ---------- */
   const D = window.Desenho, IC = { escolher: 'M5 3l13 8-6 1.5L9 19z', ret: 'M4 5h16v14H4z', h: 'M3 10h18v4H3z', v: 'M10 3h4v18h-4z' };
@@ -170,7 +192,7 @@
     if (!cena) return diz('Este aparelho não consegue mostrar o desenho.');
     if (!proj.materiais.length) return diz('Crie primeiro um material no separador Custos.');
     des = { vista: 'Frente', ferr: proj.pecas.length ? 'h' : 'v', oque: 'painel', onde: 'fora+', mat: (mat('corpo') || proj.materiais[0]).id, fundo: 0 };
-    modoAntes = modo; modo = 'so'; aba = 'painel'; document.body.classList.add('desenho'); redesenha(); barraDesenho(); cena.desenhar(des.vista);
+    modoAntes = modo; modo = 'so'; aba = 'painel'; document.body.classList.add('desenho'); document.body.classList.remove('folha'); redesenha(); barraDesenho(); cena.desenhar(des.vista);
   }
   function fechaDesenho() { if (!des) return; des = null; modo = modoAntes; document.body.classList.remove('desenho'); $('#desb').hidden = $('#desop').hidden = true; cena.desenhar(null); redesenha(); cena.vista('3D'); }
   function barraDesenho() {
@@ -179,7 +201,7 @@
     b.innerHTML = `<button data-d="sair" class="forte">Concluir</button>
       <div class="gr">${Object.keys(D.VISTAS).map(v => `<button data-dv="${v}" aria-pressed="${v === des.vista}">${v}</button>`).join('')}</div>
       <div class="gr">${Object.entries(FERR).map(([k, t]) => `<button class="fr" data-df="${k}" aria-pressed="${k === des.ferr}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${IC[k]}"/></svg>${t}</button>`).join('')}</div>
-      <button data-d="centrar">Centrar</button>`;
+      <button data-d="centrar">Centrar</button><button data-d="medidas">Medidas</button>`;
     o.innerHTML = `<div id="dica"><span>${DICA[des.ferr]}</span></div>` + (des.ferr === 'escolher' ? '' : `<label>Material<select id="d-mat">${opMat(des.mat)}</select></label>`
       + (ret && des.vista === 'Frente' ? `<label>O que é<select id="d-oque">${opcoes([['painel', 'Painel'], ['porta', 'Porta'], ['costas', 'Costas']], des.oque)}</select></label>` : '')
       + (ret && (des.vista !== 'Frente' || des.oque === 'painel') ? `<label>Onde fica<select id="d-onde">${opcoes([['fora+', V.fora + ', por fora'], ['face+', V.fora + ', à face'], ['face-', V.dentro + ', à face'], ['fora-', V.dentro + ', por fora']], des.onde)}</select></label>` : '')
@@ -205,10 +227,9 @@
       proj.pecas.push(p); sel = p.id; aba = 'painel';
     });
   }
-  $('#bDesenhar').onclick = () => abreDesenho();
   $('#desb').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra();
+    if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra(); else if (d.d === 'medidas') document.body.classList.contains('folha') ? fechaFolha() : abreFolha('painel');
     else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; if (mat('corpo')) des.mat = 'corpo'; } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
     else if (d.df) { des.ferr = d.df; barraDesenho(); mostraCena(); }
   };
@@ -224,8 +245,8 @@
 
   /* ---------- separadores ---------- */
   const ABAS = { painel: 'Painel', pecas: 'Peças', corte: 'Corte', furos: 'Furos', custos: 'Custos' };
-  $('#abas').innerHTML = Object.entries(ABAS).map(([k, t]) => `<button role="tab" data-a="${k}" id="aba-${k}">${t}</button>`).join('');
-  $('#abas').onclick = e => { const b = e.target.closest('button'); if (b) { aba = b.dataset.a; redesenha(); $('#painel').scrollTop = 0; } };
+  $('#abas').innerHTML = Object.entries(ABAS).map(([k, t]) => `<button role="tab" data-a="${k}" id="aba-${k}">${t}</button>`).join('') + '<button id="fFolha" aria-label="Fechar" title="Fechar">✕</button>';
+  $('#abas').onclick = e => { const b = e.target.closest('button'); if (b && b.id === 'fFolha') fechaFolha(); else if (b) { aba = b.dataset.a; redesenha(); $('#painel').scrollTop = 0; } };
   const seg = (nome, ops, v) => `<div class="seg">${ops.map(([k, t]) => `<button data-seg="${nome}" data-k="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
   const caixaAvisos = (l, t) => l.length ? `<div class="av"><b>${t}</b><ul>${l.slice(0, 12).map(a => `<li>${esc(a)}</li>`).join('')}</ul>${l.length > 12 ? `<div>e mais ${l.length - 12}</div>` : ''}</div>` : '';
   const opcoes = (o, v) => o.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -241,7 +262,7 @@
       ${modulos().map((m, i) => { const l = M.limites(proj.pecas.filter(q => (q.modulo || 1) === m)); return `<h3>${modulos().length > 1 ? 'Móvel ' + (i + 1) + ': medidas totais' : 'Medidas totais do móvel'}</h3><div class="g3">${[['x', 'Largura'], ['y', 'Altura'], ['z', 'Profundidade']].map(([a, t]) => `<label class="c">${t}<input inputmode="text" id="tot-${m}-${a}" data-tot="${m}|${a}" value="${n(l[a].tam)}"></label>`).join('')}</div>${modulos().length > 1 ? `<div class="fila"><button data-delmod="${m}">Apagar este móvel</button></div>` : ''}`; }).join('')}
       <div class="fila" style="margin-top:14px"><button class="p" data-f="desenhar">Desenhar</button><button data-f="novoPainel">+ Painel</button><button data-f="biblioteca">+ Móvel</button></div>
       ${proj.pecas.some(q => q.oculta) ? '<button data-f="mostraTudo">Mostrar os painéis escondidos</button>' : ''}
-      <p class="sub">Um dedo roda a vista, dois dedos aproximam. Toque num painel para o escolher (dedo parado em cima junta vários) e depois mova-o pelas setas ou arrastando-o. As setas nunca mudam o tamanho: para isso são as medidas aqui em baixo. Linha verde: encostou. Linha azul: ficou alinhado. Tocar outra vez escolhe o que está por trás.</p>`;
+      <p class="sub">Um dedo roda a vista, dois dedos aproximam. Toque num painel para o escolher (dedo parado em cima junta vários) e depois mova-o pelas setas ou arrastando-o. As setas nunca mudam o tamanho: para isso são as medidas aqui em baixo. Linha verde: encostou. Linha laranja: ficou alinhado. Tocar outra vez escolhe o que está por trás.</p>`;
     const T = M.TIPOS[p.tipo].rot;
     const nj = quaisSao(proj.pecas).size;
     return `${nj > 1 ? `<div class="av" style="color:inherit;border-color:#9fb8b3"><b>${nj} painéis escolhidos.</b> Movem-se, copiam-se e apagam-se juntos. As medidas em baixo são só de «${esc(p.nome)}».</div>` : ''}<input id="pNome" data-campo="nome" value="${esc(p.nome)}" aria-label="Nome do painel" style="font-weight:600;font-size:18px;margin-bottom:12px" maxlength="60">
@@ -300,9 +321,10 @@
   const VER = { painel: vPainel, pecas: vPecas, corte: vCorte, furos: vFuros, custos: vCustos };
 
   function redesenha() {
+    if (!proj.pecas.length && !des) { aba = 'painel'; document.body.classList.add('folha'); } // vazio: mostra logo como começar
     const pn = $('#painel'), y = pn.scrollTop, foco = document.activeElement && pn.contains(document.activeElement) ? document.activeElement.id : null;
     $('#bProj').textContent = proj.nome + ' ▾'; $('#bDes').disabled = !passado.length; $('#bRef').disabled = !futuro.length;
-    $$('#abas button').forEach(b => b.setAttribute('aria-selected', b.dataset.a === aba));
+    $$('#abas [data-a]').forEach(b => b.setAttribute('aria-selected', b.dataset.a === aba));
     pn.innerHTML = (podeGuardar ? '' : '<div class="av"><b>Este navegador não está a guardar.</b> Use Exportar → Cópia do projeto antes de sair.</div>') + VER[aba]();
     pn.scrollTop = y; if (foco && document.getElementById(foco)) document.getElementById(foco).focus({ preventScroll: true });
     mostraCena();
@@ -371,7 +393,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 7.1 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 8 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -425,7 +447,7 @@
     $$('[data-cria]', dlg).forEach(b => { b.disabled = !!r.erro; }); return r;
   }
   dlg.addEventListener('input', e => { if (e.target.dataset.b) prova(); });
-  function projetoNovo(nome) { juntos = null; varios = false; guarda.atual = 'j' + novoId(); proj = F.novoProjeto(nome); passado = []; futuro = []; sel = null; }
+  function projetoNovo(nome) { aba = 'painel'; juntos = null; varios = false; guarda.atual = 'j' + novoId(); proj = F.novoProjeto(nome); passado = []; futuro = []; sel = null; }
   const encolhe = (v, a, b) => Math.max(a, Math.min(b, v));
   dlg.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

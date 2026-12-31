@@ -3,16 +3,33 @@
   const M = window.Motor, K = 0.001;
   window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoRodar }) {
     let rend;
-    try { rend = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
+    try { rend = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
     casa.prepend(rend.domElement);
     rend.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     const FOV = 35, TG = Math.tan(FOV / 2 * Math.PI / 180), cena = new THREE.Scene(), camP = new THREE.PerspectiveCamera(FOV, 1, 0.01, 200), camO = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 200);
     let cam = camP, plana = null, traco = null; // plana: vista de desenho ('Frente', 'Lado', 'Topo') ou null
-    cena.background = new THREE.Color('#17414a');
-    cena.add(new THREE.HemisphereLight(0xffffff, 0x6d7f80, 0.75));
-    const luz = new THREE.DirectionalLight(0xffffff, 0.5); cena.add(luz);
-    const chao = new THREE.GridHelper(10, 20, 0x3f747e, 0x24545e); cena.add(chao);
-    const folha = new THREE.GridHelper(12, 120, 0x9fd0d8, 0x2b5f69); folha.visible = false; cena.add(folha); // quadrícula de 100 mm
+    rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFSoftShadowMap;
+    cena.add(new THREE.HemisphereLight(0xffffff, 0xc9ccca, 0.72));
+    const luz = new THREE.DirectionalLight(0xffffff, 0.24); cena.add(luz); // acompanha quem olha
+    const sol = new THREE.DirectionalLight(0xffffff, 0.34); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.004; cena.add(sol, sol.target); // fixo: faz a sombra
+    const chao = new THREE.Group(); cena.add(chao); cena.fog = new THREE.Fog('#eceeee', 5, 20);
+    { const fina = new THREE.GridHelper(40, 160, 0xd3d8d8, 0xd3d8d8), larga = new THREE.GridHelper(40, 40, 0xb4bcbc, 0xb4bcbc), sombra = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.2, fog: false })); // quadrados de 1 m e de 250 mm
+      sombra.rotation.x = -Math.PI / 2; sombra.receiveShadow = true; fina.position.y = -0.004; larga.position.y = -0.003; sombra.position.y = -0.002; chao.add(fina, larga, sombra); }
+    const folha = new THREE.GridHelper(12, 120, 0x8fa3a6, 0xd2dada); folha.material.fog = false;
+    // desenho da madeira, em cinzentos: multiplica-se pela cor da placa
+    const graos = {}, grao = k => graos[k] || (graos[k] = (() => {
+      const t = document.createElement('canvas'), g = t.getContext('2d'); let s = 7; const ale = () => (s = (s * 16807) % 2147483647) / 2147483647; t.width = 256; t.height = 512; g.fillStyle = '#f1f1f1'; g.fillRect(0, 0, 256, 512);
+      if (k === 'veio') for (let i = 0; i < 150; i++) { const x = ale() * 256, o = ale() * 6.28, a = 1 + ale() * 5; g.strokeStyle = `rgba(${ale() < 0.7 ? '60,40,20' : '255,255,255'},${0.05 + ale() * 0.16})`; g.lineWidth = 0.6 + ale() * 2.4; for (const d of [-256, 0, 256]) { g.beginPath(); for (let y = 0; y <= 512; y += 16) g.lineTo(x + d + Math.sin(y / 512 * 6.2832 + o) * a, y); g.stroke(); } }
+      else for (let i = 0; i < 1500; i++) { const c = ale(); g.fillStyle = c < 0.5 ? `rgba(90,60,25,${0.08 + ale() * 0.22})` : `rgba(255,250,235,${0.12 + ale() * 0.3})`; g.save(); g.translate(ale() * 256, ale() * 512); g.rotate(ale() * 3.14); g.fillRect(-9, -2.500, 10 + ale() * 16, 3 + ale() * 5); g.restore(); }
+      const x = new THREE.CanvasTexture(t); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; return x;
+    })());
+    // cada face leva a madeira à escala real, com o veio no sentido certo
+    function vesteUV(g, t, eixo) {
+      const uv = g.attributes.uv, F = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
+      for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) { const [a, b] = F[f], u = uv.getX(i) * t[a], v = uv.getY(i) * t[b]; if (a === eixo) uv.setXY(i, v / 0.5, u / 1.4); else uv.setXY(i, u / 0.5, v / 1.4); }
+    }
+    const SEL = '#3b9be0', SELS = '#7fbdeb';
+    folha.visible = false; cena.add(folha); // quadrícula de 100 mm
     const grupo = new THREE.Group(); cena.add(grupo);
     const alvo = new THREE.Vector3(0.4, 0.6, 0.2);
     let azim = 0.6, elev = 0.3, dist = 4, est = { pecas: [] }, malhas = [], pedido = 0;
@@ -30,7 +47,7 @@
         cam.position.set(alvo.x + dist * ce * sa, alvo.y + dist * se, alvo.z + dist * ce * ca);
         cam.up.set(-se * sa, ce, -se * ca); // sempre perpendicular ao olhar: dá a volta completa sem saltos
       }
-      cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5));
+      cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5)); cena.fog.near = dist * 1.3; cena.fog.far = dist * 3.6 + 4;
       chao.visible = !plana && Math.sin(elev) > 0.02 && !est.semChao;
       rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poePegas(w, h);
     }
@@ -48,7 +65,7 @@
       if (!deFrente || deCima) mete(cotas[2], xd + (deCima ? 60 : 0), lim.y.min - 60, (lim.z.min + lim.z.max) / 2, n(lim.z.tam));
       const s = est.pecas.find(p => p.id === est.sel);
       if (s && !s.oculta) { mete(cotas[3], s.x + M.tam(s, 'x') / 2, s.y + M.tam(s, 'y') / 2, s.z + M.tam(s, 'z') / 2, est.varios ? est.varios.size + ' painéis' : n(s.c) + ' × ' + n(s.l) + ' × ' + n(s.e) + (M.inclinado(s) ? '  ' + n(s.ang.g) + '°' : ''));
-        cotas[3].hidden = false; cotas[3].style.transform = `translate(8px,${plana ? barra() : 56}px)`; } // num sítio certo, longe das setas
+        cotas[3].hidden = !plana; cotas[3].style.transform = `translate(8px,${barra()}px)`; } // num sítio certo, longe das setas
     }
     const EIX = { Frente: { h: 'x', v: 'y', sh: 1, sv: 1 }, Lado: { h: 'z', v: 'y', sh: -1, sv: 1 }, Topo: { h: 'x', v: 'z', sh: 1, sv: -1 } };
     const alto = id => { const d = document.getElementById(id); return d ? d.offsetHeight : 90; }, barra = () => alto('desb') + 14; // onde acaba a barra de cima no modo de desenho
@@ -93,18 +110,18 @@
     const letreiro = document.createElement('div'); letreiro.className = 'encaixe'; letreiro.hidden = true; casa.append(letreiro);
     function poeLinhas(w, h) {
       const ms = est.sep || traco ? [] : est.marcas || []; linhas.replaceChildren(); letreiro.hidden = !ms.length; if (!ms.length) return;
-      const ja = new Set(), v = new THREE.Vector3(), COR = { encostado: '#16e07f', chao: '#16e07f' };
+      const ja = new Set(), v = new THREE.Vector3(), COR = { encostado: '#0fb765', chao: '#0fb765' };
       const faz = (p, m) => {
         const k = [p.id, m.a, m.f].join(); if (ja.has(k)) return; ja.add(k);
         const [b, c] = M.EIXOS.filter(z => z !== m.a);
         const pts = [['min', 'min'], ['max', 'min'], ['max', 'max'], ['min', 'max']].map(([i, j]) => { v[m.a] = m.f * K; v[b] = M[i](p, b) * K; v[c] = M[j](p, c) * K; v.project(cam); return ((v.x + 1) / 2 * w).toFixed(1) + ',' + ((1 - v.y) / 2 * h).toFixed(1); }).join(' ');
-        for (const [cor, g] of [['#0b1f24', 7], [COR[m.como] || '#4cc3ff', 4]]) { const l = document.createElementNS(NS, 'polygon'); l.setAttribute('points', pts); l.setAttribute('stroke', cor); l.setAttribute('stroke-width', g); linhas.append(l); }
+        for (const [cor, g] of [['#ffffff', 7], [COR[m.como] || '#ff7a1a', 4]]) { const l = document.createElementNS(NS, 'polygon'); l.setAttribute('points', pts); l.setAttribute('stroke', cor); l.setAttribute('stroke-width', g); linhas.append(l); }
       };
       const ordem = [...ms].sort((x, y) => (x.como === 'encostado') - (y.como === 'encostado')); // o verde fica por cima do azul
       for (const m of ordem) { if (m.q) faz(m.q, m); faz(m.p, m); }
       const diz = (como, t) => { const n = [...new Set(ms.filter(m => m.como === como).map(m => m.q ? m.q.nome : 'chão'))]; return n.length ? t + n.slice(0, 2).join(', ') + (n.length > 2 ? ' e mais ' + (n.length - 2) : '') : ''; };
       letreiro.textContent = [diz('encostado', 'Encostado: '), diz('chao', 'Assente no '), diz('alinhado', 'Alinhado: '), diz('centrado', 'Centrado com: ')].filter(Boolean).join(' · ');
-      letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 26 : 82) + 'px';
+      letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 28 : 62) + 'px';
     }
     // botão para rodar, em torno do eixo que aponta para quem olha
     const gira = document.createElement('div'); gira.className = 'gira'; gira.hidden = true; gira.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 15.500a8.700 8.700 0 0 1 17 0M1 10.800l2.500 5 5-2.300M23 10.800l-2.500 5-5-2.300"/></svg>'; casa.append(gira);
@@ -156,14 +173,15 @@
         if (p.oculta) continue;
         const t = ['x', 'y', 'z'].map(a => M.tam(p, a) * K), sel = p.id === est.sel;
         const clara = est.dentro && (p.funcao === 'porta' || p.funcao === 'frente') && !sel, raioX = !!plana && !sel; // a desenhar, vê-se através dos painéis
-        const g = new THREE.BoxGeometry(...t);
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: sel ? '#ff7a1a' : varios.has(p.id) ? '#ff9a4d' : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
+        const g = new THREE.BoxGeometry(...t), tipoG = p.id !== '_traco' && est.grao ? est.grao(p) : null; if (tipoG) vesteUV(g, t, ['x', 'y', 'z'].indexOf(M.eixoDe(p, p.veioL ? 'l' : 'c')));
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ fog: false, color: maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
         const f = (est.sep || 0) / 100 * 0.9;
         ['x', 'y', 'z'].forEach((a, i) => { const c = p[a] + M.tam(p, a) / 2; m.position[a] = (c + (c - meio[a]) * f + (p.funcao === 'costas' && a === 'z' ? -250 * f : 0)) * K; });
         if (M.inclinado(p)) m.rotation[p.ang.eixo] = p.ang.g * Math.PI / 180;
-        m.userData.id = p.id; m.userData.passa = clara || p.id === '_traco'; if (plana && sel) m.renderOrder = 2; grupo.add(m); malhas.push(m);
+        m.castShadow = !clara && !plana; m.receiveShadow = !plana; m.userData.id = p.id; m.userData.passa = clara || p.id === '_traco'; if (plana && sel) m.renderOrder = 2; grupo.add(m); malhas.push(m);
       }
+      { const a = Math.max(lim.x.tam || 1, lim.y.tam || 1, lim.z.tam || 1) * K, c = sol.shadow.camera; sol.target.position.set(meio.x * K, meio.y * K, meio.z * K); sol.position.copy(sol.target.position).add(new THREE.Vector3(1.25, 1.5, 0.55).multiplyScalar(a * 1.6)); c.left = c.bottom = -a * 1.5; c.right = c.top = a * 1.5; c.near = 0.01; c.far = a * 7; c.updateProjectionMatrix(); }
       desenha();
     }
     function enquadra() {
@@ -172,7 +190,7 @@
       const asp = Math.min(1, casa.clientWidth / casa.clientHeight);
       if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.35, (H - 300) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
       const r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
-      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 1.08 / Math.max(0.6, (casa.clientHeight - 190) / casa.clientHeight)); desenha();
+      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(0.6, (casa.clientHeight - 150) / casa.clientHeight)); desenha();
     }
     const VISTAS = { '3D': [0.6, 0.3], Frente: [0, 0], Lado: [Math.PI / 2, 0], Topo: [0, 1.5607] };
     const vista = n => { [azim, elev] = VISTAS[n]; enquadra(); };
@@ -259,7 +277,7 @@
       const lim = M.limites(est.pecas), r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
       alvo.set((lim.x.min + lim.x.max) / 2 * K, (lim.y.min + lim.y.max) / 2 * K, (lim.z.min + lim.z.max) / 2 * K); dist = r / Math.sin(FOV / 2 * Math.PI / 180) * 1.02;
       agora(); const u = rend.domElement.toDataURL('image/jpeg', 0.9);
-      cena.background = new THREE.Color('#17414a'); [azim, elev, dist] = g; alvo.copy(g[3]); plana = g[4]; cam = plana ? camO : camP; folha.visible = !!plana;
+      cena.background = null; [azim, elev, dist] = g; alvo.copy(g[3]); plana = g[4]; cam = plana ? camO : camP; folha.visible = !!plana;
       rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); mostra({ sel, sep, semChao: false }); return u;
     }
     return { mostra, enquadra, vista, desenhar, get angulos() { return { azim, elev, cima: cam.up.toArray() }; },
