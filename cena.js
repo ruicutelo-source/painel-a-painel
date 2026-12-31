@@ -25,9 +25,13 @@
         const m = dist * TG, d = { Frente: [0, 0, 60], Lado: [60, 0, 0], Topo: [0, 60, 0] }[plana];
         camO.top = m; camO.bottom = -m; camO.right = m * w / h; camO.left = -camO.right; camO.updateProjectionMatrix();
         camO.up.set(0, plana === 'Topo' ? 0 : 1, plana === 'Topo' ? -1 : 0); camO.position.set(alvo.x + d[0], alvo.y + d[1], alvo.z + d[2]);
-      } else cam.position.set(alvo.x + dist * Math.cos(elev) * Math.sin(azim), alvo.y + dist * Math.sin(elev), alvo.z + dist * Math.cos(elev) * Math.cos(azim));
+      } else {
+        const ce = Math.cos(elev), se = Math.sin(elev), ca = Math.cos(azim), sa = Math.sin(azim);
+        cam.position.set(alvo.x + dist * ce * sa, alvo.y + dist * se, alvo.z + dist * ce * ca);
+        cam.up.set(-se * sa, ce, -se * ca); // sempre perpendicular ao olhar: dá a volta completa sem saltos
+      }
       cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5));
-      chao.visible = !plana && elev > 0.02 && !est.semChao;
+      chao.visible = !plana && Math.sin(elev) > 0.02 && !est.semChao;
       rend.render(cena, cam); poeCotas(w, h); poePegas(w, h);
     }
     function poeCotas(w, h) {
@@ -36,8 +40,8 @@
       cotas.forEach(d => { d.hidden = true; });
       if (!lim || est.sep) return;
       const el = plana ? (plana === 'Topo' ? 1.57 : 0) : elev, az = plana ? (plana === 'Lado' ? Math.PI / 2 : 0) : azim;
-      const frente = Math.cos(az) >= 0, dir = Math.sin(az) >= 0, n = M.mostra;
-      const deFrente = Math.abs(Math.sin(az)) < 0.05, deLado = Math.abs(Math.cos(az)) < 0.05, deCima = el > 1.5;
+      const frente = Math.cos(el) * Math.cos(az) >= 0, dir = Math.cos(el) * Math.sin(az) >= 0, n = M.mostra;
+      const deFrente = Math.abs(Math.sin(az)) < 0.05, deLado = Math.abs(Math.cos(az)) < 0.05, deCima = Math.abs(Math.sin(el)) > 0.997;
       const zf = frente ? lim.z.max : lim.z.min, xd = dir ? lim.x.max : lim.x.min;
       if (!deLado) mete(cotas[0], (lim.x.min + lim.x.max) / 2, lim.y.min - 60, zf + (deCima ? 60 : 0), n(lim.x.tam));
       if (!deCima) mete(cotas[1], dir ? lim.x.min - 60 : lim.x.max + 60, (lim.y.min + lim.y.max) / 2, deLado ? lim.z.max + 60 : zf, n(lim.y.tam));
@@ -106,7 +110,7 @@
     const ponto = e => { const q = rend.domElement.getBoundingClientRect(); cam.updateMatrixWorld(); raio.setFromCamera({ x: (e.clientX - q.left) / q.width * 2 - 1, y: 1 - (e.clientY - q.top) / q.height * 2 }, cam); const o = raio.ray.origin; return { x: o.x / K, y: o.y / K, z: o.z / K }; };
 
     /* toque: um dedo roda, dois aproximam e deslocam */
-    const dedos = new Map(), raio = new THREE.Raycaster(); let andou = 0, ini = null, arr = null, ultimo = null;
+    const dedos = new Map(), raio = new THREE.Raycaster(); let virado = 1, andou = 0, ini = null, arr = null, ultimo = null;
     const alvos = e => {
       const r = rend.domElement.getBoundingClientRect();
       raio.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, cam);
@@ -124,7 +128,7 @@
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('pointerdown', e => {
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
-      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 1) andou = 0;
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 1) { andou = 0; virado = Math.cos(elev) < 0 ? -1 : 1; } // de pernas para o ar, o lado acompanha o dedo
       if (dedos.size > 1 && arr) { aoLargar(false); arr = null; }
       if (dedos.size > 1 && traco) { traco = null; andou = 99; aoTracar(null); }
       if (dedos.size === 1 && plana && est.ferr) traco = ponto(e);
@@ -150,7 +154,7 @@
         if (raio.ray.intersectPlane(arr.plano, q) && andou > 6) { const v = q.sub(arr.de); aoMover({ x: v.x / K, y: v.y / K, z: v.z / K, [arr.a]: 0 }); }
         return;
       }
-      if (dedos.size === 1) { if (e.buttons === 2 || plana) desloca(dx, dy); else { azim -= dx * 0.008; elev = Math.max(-0.4, Math.min(1.5607, elev + dy * 0.008)); } }
+      if (dedos.size === 1) { if (e.buttons === 2 || plana) desloca(dx, dy); else { azim -= dx * 0.008 * virado; elev = (elev + dy * 0.008) % (2 * Math.PI); } }
       else if (dedos.size === 2 && ini) { const n = dois(); dist = Math.max(0.2, Math.min(40, dist * ini.d / Math.max(20, n.d))); desloca(n.x - ini.x, n.y - ini.y); ini = n; }
       desenha();
     });
@@ -180,7 +184,7 @@
       cena.background = new THREE.Color('#17414a'); [azim, elev, dist] = g; alvo.copy(g[3]); plana = g[4]; cam = plana ? camO : camP; folha.visible = !!plana;
       rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); mostra({ sel, sep, semChao: false }); return u;
     }
-    return { mostra, enquadra, vista, desenhar,
+    return { mostra, enquadra, vista, desenhar, get angulos() { return { azim, elev, cima: cam.up.toArray() }; },
       get pegas() { return pegas.filter(g => !g.d.hidden).map(g => { const q = g.d.getBoundingClientRect(); return { k: g.k, lado: g.lado, x: q.left + 22, y: q.top + 22 }; }); },
       noEcra(x, y, z) { const v = new THREE.Vector3(x * K, y * K, z * K).project(cam), q = c.getBoundingClientRect(); return { x: q.left + (v.x + 1) / 2 * q.width, y: q.top + (1 - v.y) / 2 * q.height }; },
       vistas: Object.keys(VISTAS), foto, set mover(v) { mover = v; }, get malhas() { return malhas; }, ecra(id) { const m = malhas.find(q => q.userData.id === id), v = m.position.clone().project(cam), r = c.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; } };
