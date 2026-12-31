@@ -166,8 +166,8 @@
     a.innerHTML = p
       ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
-      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) : '') + b('ver3d', 'Ver em 3D', undefined, 'cheio')
-      : menu === 'mais' ? b('desenhar', 'Desenhar') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
+      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) : '')
+      : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
       : menu === 'ver' ? b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) + b('todos', 'Escolher todos') + b('voltar', 'Voltar')
       : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('pecas', 'Planos') + b('ver', 'Ver') : '');
     a.scrollLeft = antes === a.dataset.com ? y : 0;
@@ -224,8 +224,8 @@
     else if (k === 'medidas') { if (k === 'medidas' && document.body.classList.contains('folha') && aba === 'painel') return fechaFolha(); abreFolha('painel'); }
     else if (k === 'largar') { sel = null; juntos = null; varios = false; marca = null; redesenha(); }
   };
-  $('#vistas').innerHTML = (cena ? cena.vistas : []).map(v => `<button data-v="${v}">${v}</button>`).join('') + '<button data-v="">Centrar</button>';
-  $('#vistas').onclick = e => { const b = e.target.closest('button'); if (b && cena) b.dataset.v ? cena.vista(b.dataset.v) : cena.enquadra(); };
+  $('#vistas').innerHTML = (cena ? cena.vistas : []).map(v => v === '3D' ? '<div class="gr"><button data-v="3D" aria-pressed="true">3D</button><button data-2d>2D</button></div>' : `<button data-v="${v}">${v}</button>`).join('') + '<button data-v="">Centrar</button>';
+  $('#vistas').onclick = e => { const b = e.target.closest('button'); if (b && '2d' in b.dataset) return abreDesenho(); if (b && cena) b.dataset.v ? cena.vista(b.dataset.v) : cena.enquadra(); };
   $('#bIman').onclick = e => { iman = !iman; e.currentTarget.setAttribute('aria-pressed', iman); diz(iman ? 'Íman ligado: encosta aos vizinhos, de 5 em 5 mm e de 5 em 5 graus.' : 'Íman desligado: movimento livre, ao milímetro e ao grau.'); };
 
   /* ---------- desenhar com o dedo ---------- */
@@ -248,7 +248,7 @@
   function barraDesenho() {
     const b = $('#desb'), o = $('#desop'), V = D.VISTAS[des.vista], ret = des.ferr === 'ret'; b.hidden = o.hidden = false;
     if (!mat(des.mat)) des.mat = proj.materiais[0].id;
-    b.innerHTML = `<button data-d="sair" class="forte">‹ 3D</button>
+    b.innerHTML = `<div class="gr"><button data-d="sair">3D</button><button data-d="nada" aria-pressed="true">2D</button></div>
       <div class="gr">${Object.keys(D.VISTAS).map(v => `<button data-dv="${v}" aria-pressed="${v === des.vista}">${v}</button>`).join('')}</div>
       <div class="gr">${Object.entries(FERR).map(([k, t]) => `<button class="fr" data-df="${k}" aria-pressed="${k === des.ferr}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${IC[k]}"/></svg>${t}</button>`).join('')}</div>
       <button data-d="centrar">Centrar</button>`;
@@ -465,7 +465,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 9.1 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 9.2 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

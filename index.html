@@ -46,7 +46,7 @@ p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
 #acoes button{flex:1 0 auto;min-width:66px;max-width:124px;min-height:62px;padding:5px 6px 3px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13.5px;font-weight:500;white-space:nowrap}
 #acoes svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#acoes .mau,#cena .mau{color:#c0271c;font-weight:700}@media(prefers-color-scheme:dark){#acoes .mau{color:#ff9c8f}}#acoes .cheio{color:#c24f00;font-weight:700}@media(prefers-color-scheme:dark){#acoes .cheio{color:var(--ac)}}
 #acoes button[aria-pressed=true]{background:color-mix(in srgb,#2f8fd8 20%,transparent)}#acoes i{flex:none;width:1px;background:var(--lin);margin:8px 5px}
-#acoes.calmo{justify-content:center;gap:10px}#acoes.calmo button{flex:0 0 auto;min-width:92px}
+#acoes.calmo{justify-content:safe center;gap:10px}#acoes.calmo button{flex:0 0 auto;min-width:92px}
 body.desenho #desop{bottom:80px}
 #rolo{position:absolute;left:0;right:0;bottom:71px;z-index:4;background:var(--bg);border-top:1px solid var(--lin);box-shadow:0 -3px 10px #0002}#rolo .ab{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--lin)}#rolo .ab button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;flex:none}#rolo .ab button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}#rolo .ab [data-fr]{margin-left:auto;font-size:19px}
 #rolo .am{display:flex;gap:4px;overflow-x:auto;padding:8px}#rolo .am button{flex:none;width:92px;padding:6px 4px;border:2px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;font-size:13px;line-height:1.15}#rolo .am button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}
@@ -59,7 +59,7 @@ body.desenho #desop{bottom:80px}
 .encaixe{position:absolute;left:8px;max-width:calc(100% - 16px);pointer-events:none;background:#ff9a4d;color:#2a1200;font-weight:600;font-size:14px;padding:1px 7px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}.encaixe.verde{background:#3fd98f;color:#03291a}
 .cota.sel{background:#2f8fd8;border-color:#2f8fd8;color:#fff}
 #desb{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;z-index:3;pointer-events:none}#desb>*{pointer-events:auto}
-#desb .gr{display:flex}#desb .gr button{border-radius:0;margin-left:-1px}#desb .gr button:first-child{border-radius:8px 0 0 8px;margin-left:0}#desb .gr button:last-child{border-radius:0 8px 8px 0}
+#cena .gr{display:flex}#cena .gr button{border-radius:0;margin-left:-1px}#cena .gr button:first-child{border-radius:8px 0 0 8px;margin-left:0}#cena .gr button:last-child{border-radius:0 8px 8px 0}
 #desb svg{width:22px;height:22px;display:block}#desb button.fr{display:flex;align-items:center;gap:6px;padding:0 10px}
 #cena button.forte{background:var(--ac);border-color:var(--ac);color:#241000;font-weight:600}
 #desop{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;z-index:3;pointer-events:none}#desop label{pointer-events:auto;color:#3d5156;font-size:13px;background:#fff;border:1px solid #d3dada;border-radius:10px;padding:3px 8px 5px}
@@ -75,7 +75,7 @@ body.desenho #vistas,body.desenho #baixo{display:none}
 #abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
 #painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
 @media(max-width:760px),(orientation:portrait){body.folha #corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 46%}#lado{border-left:0;border-top:1px solid var(--lin)}}
-@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr+.gr{order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#desb .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 9px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
+@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 9px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
 .fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
 .med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
 .med button{padding:0;font-size:20px}.med input{text-align:center;font-weight:600;font-size:18px}
