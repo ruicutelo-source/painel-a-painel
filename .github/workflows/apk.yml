@@ -33,7 +33,7 @@ jobs:
           echo no | $S/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
           emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 > saida/emulador.txt 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
-          sleep 15; node testes/prova.mjs app/build/outputs/apk/debug/app-debug.apk saida/Painel_a_Painel.apk 2>&1 | tee saida/prova.txt
+          sleep 150; node testes/prova.mjs app/build/outputs/apk/debug/app-debug.apk saida/Painel_a_Painel.apk 2>&1 | tee saida/prova.txt
           if [ -f final/Painel_a_Painel.apk ]; then # o ficheiro que vai ser entregue, tal e qual
             adb uninstall pt.rui.painelapainel; adb shell rm -rf "'/sdcard/Documents/Painel a Painel'"; adb logcat -c; adb install final/Painel_a_Painel.apk
             adb shell am start -W -n pt.rui.painelapainel/.Principal; sleep 12; adb exec-out screencap -p > saida/7-entregue.png
