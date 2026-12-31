@@ -185,7 +185,7 @@
     const ponto = e => { const q = rend.domElement.getBoundingClientRect(); cam.updateMatrixWorld(); raio.setFromCamera({ x: (e.clientX - q.left) / q.width * 2 - 1, y: 1 - (e.clientY - q.top) / q.height * 2 }, cam); const o = raio.ray.origin; return { x: o.x / K, y: o.y / K, z: o.z / K }; };
 
     /* toque: um dedo roda, dois aproximam e deslocam */
-    let espera = 0, demorou = false; // dedo parado em cima de um painel: junta-o à escolha
+    let espera = 0, demorou = false, toque0 = { x: 0, y: 0 }, longe = 0; // dedo parado em cima de um painel: junta-o à escolha
     const dedos = new Map(), raio = new THREE.Raycaster(); let virado = 1, andou = 0, ini = null, arr = null, ultimo = null;
     const alvos = e => {
       const r = rend.domElement.getBoundingClientRect();
@@ -204,7 +204,7 @@
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('pointerdown', e => {
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
-      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 1) { andou = 0; virado = Math.cos(elev) < 0 ? -1 : 1; } // de pernas para o ar, o lado acompanha o dedo
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 1) { andou = 0; longe = 0; toque0 = { x: e.clientX, y: e.clientY }; virado = Math.cos(elev) < 0 ? -1 : 1; } // de pernas para o ar, o lado acompanha o dedo
       if (pegado) { dedos.delete(e.pointerId); return; }
       if (dedos.size > 1 && arr) { aoLargar(false); arr = null; }
       if (dedos.size > 1 && traco) { traco = null; andou = 99; aoTracar(null); }
@@ -225,7 +225,7 @@
     const desloca = (dx, dy) => { const f = 2 * dist * Math.tan(FOV / 2 * Math.PI / 180) / casa.clientHeight; const r = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), u = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1); alvo.addScaledVector(r, -dx * f).addScaledVector(u, dy * f); };
     c.addEventListener('pointermove', e => {
       const d = dedos.get(e.pointerId); if (!d) return;
-      const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy); d.x = e.clientX; d.y = e.clientY;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy); longe = dedos.size > 1 ? 99 : Math.max(longe, Math.hypot(e.clientX - toque0.x, e.clientY - toque0.y)); d.x = e.clientX; d.y = e.clientY;
       if (traco) { if (andou > 8) aoTracar({ de: traco, ate: ponto(e), tol: 14 * mmPx(), toque: false, fim: false }); return; }
       if (arr) {
         alvos(e); const q = new THREE.Vector3();
@@ -240,7 +240,7 @@
       if (!dedos.delete(e.pointerId)) return; ini = null; clearTimeout(espera);
       if (traco) { const de = traco; traco = null; aoTracar(cancela ? null : { de, ate: ponto(e), tol: 14 * mmPx(), toque: andou <= 8, fim: true }); return; }
       if (arr) { arr = null; aoLargar(andou > 6 && !cancela); if (andou > 6 || cancela) return; } // um simples toque segue para a escolha
-      if (dedos.size || andou > 10 || cancela || demorou) return;
+      if (dedos.size || longe > 12 || cancela || demorou) return; // o dedo treme sempre um pouco: até 12 px ainda é um toque
       const h = plana ? planos(e).map(q => q.id) : [...new Set(alvos(e).map(q => q.object.userData.id))];
       // tocar outra vez no mesmo sítio escolhe o painel que está por trás
       let i = 0; if (!est.multi && ultimo && Math.hypot(ultimo.x - e.clientX, ultimo.y - e.clientY) < 14 && h.includes(est.sel)) i = (h.indexOf(est.sel) + 1) % h.length;

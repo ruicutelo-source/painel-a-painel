@@ -116,7 +116,7 @@
     marca = null;
     if (demorado && !varios) { varios = true; diz('A escolher vários: cada toque junta ou tira um painel.'); }
     if (!varios) { if (juntos && !juntos.has(id)) juntos = null; sel = id; return true; }
-    if (!id) return false; // um toque no vazio não perde a escolha
+    if (!id) { if (sel) varios = false; sel = null; juntos = null; return true; } // tocar no vazio larga tudo
     const s = new Set(quaisSao(proj.pecas)); if (s.has(id) && !demorado) s.delete(id); else s.add(id);
     juntos = s.size ? s : null; sel = s.has(id) ? id : s.has(sel) ? sel : [...s].pop() || null; return true;
   }
@@ -371,7 +371,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 7 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 7.1 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
