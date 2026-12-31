@@ -208,6 +208,38 @@
     return s;
   }
 
+  /* O que ficou certo depois de mexer: para cada face que mudou de sítio, os painéis encostados a ela
+     e, se não houver nenhum, o mais próximo que está à mesma altura (alinhado) ou com o mesmo meio. */
+  function encaixes(pecas, base, quais) {
+    const meus = pecas.filter(p => quais.has(p.id) && !p.oculta), outros = pecas.filter(p => !quais.has(p.id) && !p.oculta && !inclinado(p)), r = [];
+    const velho = new Map((base || []).map(p => [p.id, p])), meio = (p, a) => (min(p, a) + max(p, a)) / 2, igual = (u, v) => Math.abs(u - v) < 0.15;
+    const l = limites(meus); if (!l) return r;
+    const longe = (p, q, a) => EIXOS.reduce((t, b) => t + (b === a ? 0 : Math.abs(meio(p, b) - meio(q, b))), 0);
+    for (const a of EIXOS) {
+      let algum = false, mexeu = 0; const alinha = [];
+      for (const [lado, face, oposta] of [['min', min, max], ['max', max, min]]) {
+        let perto = null, encostou = false;
+        for (const p of meus) {
+          const v = velho.get(p.id); if (inclinado(p) || !v || igual(face(v, a), face(p, a))) continue;
+          const f = face(p, a), borda = igual(f, l[a][lado]); if (borda) mexeu |= lado === 'min' ? 1 : 2;
+          for (const q of outros) {
+            const contra = igual(oposta(q, a), f), mesmo = igual(face(q, a), f); if (!contra && !mesmo) continue;
+            if (contra && EIXOS.every(b => b === a || Math.min(max(p, b), max(q, b)) - Math.max(min(p, b), min(q, b)) > 0.5)) { r.push({ como: 'encostado', a, f, p, q }); encostou = true; }
+            else if (borda) { const d = longe(p, q, a) + (mesmo ? 0 : 1000); if (!perto || d < perto.d) perto = { d, m: { como: 'alinhado', a, f, p, q } }; }
+          }
+          if (a === 'y' && lado === 'min' && borda && igual(f, 0) && !encostou) { r.push({ como: 'chao', a, f: 0, p, q: null }); encostou = true; }
+        }
+        if (encostou) algum = true; else if (perto) alinha.push(perto.m);
+      }
+      if (!algum && alinha.length) { r.push(...alinha); algum = true; } // encostado diz mais do que alinhado
+      if (!algum && mexeu === 3 && meus.length === 1) {
+        const p = meus[0], q = outros.filter(z => tam(z, a) >= tam(p, a) && igual(meio(z, a), meio(p, a))).sort((y, z) => longe(p, y, a) - longe(p, z, a))[0];
+        if (q) r.push({ como: 'centrado', a, f: meio(p, a), p, q });
+      }
+    }
+    return r;
+  }
+
   /* Roda um painel em torno do seu centro. Os quartos de volta passam-no para outra posição direita
      (trocando medidas, orla e veio); o que sobra, até 45°, fica como inclinação. */
   function roda(lista, id, eixo, graus) {
@@ -243,6 +275,6 @@
   }
   const mostra = n => String(arred(n)).replace('.', ',');
 
-  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaEspessura, mudaTotal, encosta, encheVao, sobrepostas, unidos, toca, roda, inclinado, dirDe, centro, area, TOL, leNumero, mostra, arred };
+  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaEspessura, mudaTotal, encosta, encheVao, sobrepostas, unidos, toca, encaixes, roda, inclinado, dirDe, centro, area, TOL, leNumero, mostra, arred };
   if (typeof module !== 'undefined') module.exports = raiz.Motor;
 })(typeof window !== 'undefined' ? window : globalThis);

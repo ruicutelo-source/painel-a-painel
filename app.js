@@ -25,7 +25,7 @@
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, tudo = false, iman = true, juntos = null, dentro = false, sep = 0;
   let passado = [], futuro = [], antesArrasto = null;
-  let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null; // des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
+  let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
     guarda.projetos[guarda.atual] = { ...proj, alterado: Date.now() };
     try { localStorage.setItem(CH, JSON.stringify(guarda)); podeGuardar = true; } catch (e) { podeGuardar = false; }
@@ -35,10 +35,10 @@
     const antes = JSON.stringify(proj), r = f(proj);
     if (r && r.erro) { diz(r.erro); redesenha(); return false; }
     if (r && r.pecas) proj.pecas = r.pecas;
-    if (JSON.stringify(proj) !== antes) { passado.push(antes); if (passado.length > 80) passado.shift(); futuro = []; grava(); }
+    if (JSON.stringify(proj) !== antes) { passado.push(antes); if (passado.length > 80) passado.shift(); futuro = []; grava(); marca = { sel, pecas: JSON.parse(antes).pecas }; }
     redesenha(); return true;
   }
-  const volta = (de, para) => { if (!de.length) return; para.push(JSON.stringify(proj)); proj = JSON.parse(de.pop()); if (!peca()) sel = null; if (juntos && (!sel || [...juntos].some(i => !proj.pecas.some(p => p.id === i)))) juntos = null; grava(); redesenha(); };
+  const volta = (de, para) => { if (!de.length) return; marca = null; para.push(JSON.stringify(proj)); proj = JSON.parse(de.pop()); if (!peca()) sel = null; if (juntos && (!sel || [...juntos].some(i => !proj.pecas.some(p => p.id === i)))) juntos = null; grava(); redesenha(); };
   const peca = () => proj.pecas.find(p => p.id === sel);
   const mat = id => proj.materiais.find(m => m.id === id);
 
@@ -72,7 +72,7 @@
   let cena = null;
   try {
     cena = window.THREE && window.Cena($('#cena'), {
-      aoEscolher: id => { if (juntos && !juntos.has(id)) juntos = null; sel = id; if (id && aba !== 'pecas' && aba !== 'furos') aba = 'painel'; redesenha(); },
+      aoEscolher: id => { marca = null; if (juntos && !juntos.has(id)) juntos = null; sel = id; if (id && aba !== 'pecas' && aba !== 'furos') aba = 'painel'; redesenha(); },
       aoMover: (v, tol) => {
         const p0 = (antesArrasto || (antesArrasto = clona(proj.pecas))).find(q => q.id === sel); if (!p0) return;
         const quais = quaisSao(antesArrasto), outros = antesArrasto.filter(q => !quais.has(q.id) && !q.oculta), d = {};
@@ -82,7 +82,13 @@
           if (v[a] && iman) { // agarra às faces e aos centros dos vizinhos
             let m = tl, certo = Math.round(x / 5) * 5; const meio = q => (M.min(q, a) + M.max(q, a)) / 2;
             const prova = (f, k, custo) => { const dif = Math.abs(f - k - v[a]) + custo; if (dif < m) { m = dif; certo = f - k; } };
-            for (const q of outros) { for (const f of [M.min(q, a), M.max(q, a)]) for (const k of [meu[a].min, meu[a].max]) prova(f, k, 0); prova(meio(q), (meu[a].min + meu[a].max) / 2, tl * 0.35); }
+            for (const q of outros) { 
+              // primeiro o que encosta mesmo, depois as faces à mesma altura, por fim o meio de um painel maior
+              const frente = M.EIXOS.every(b => b === a || Math.min(meu[b].max + v[b], M.max(q, b)) - Math.max(meu[b].min + v[b], M.min(q, b)) > 0.5), i = M.min(q, a), s = M.max(q, a);
+              prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); prova(s, meu[a].max, tl * 0.2);
+              if (M.tam(q, a) >= meu[a].tam) prova(meio(q), (meu[a].min + meu[a].max) / 2, tl * 0.35);
+            }
+           
             if (a === 'y') prova(0, meu.y.min, 0);
             x = certo;
           }
@@ -93,17 +99,6 @@
         mostraCena(true);
       },
       aoTracar: t => traca(t),
-      // no desenho, as setas mexem só no painel escolhido; "Ajustar os outros" fica para as medidas escritas
-      aoEsticar: (med, ld, delta, tol, fim, cancela) => {
-        antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
-        let v;
-        if (iman && !M.inclinado(p)) v = window.Desenho.estica(antesPega, sel, M.eixoDe(p, med), ld, delta, tol);
-        else { const cru = p[med] + (ld === 'max' ? delta : -delta); v = Math.max(10, iman ? Math.round(cru / 5) * 5 : Math.round(cru)); }
-        const r = M.mudaMedida(antesPega, sel, med, v, 'so', ld);
-        if (!r.erro) { const q = r.pecas.find(z => z.id === sel); if (M.min(q, 'y') < 0 && M.min(p, 'y') >= 0) { if (M.inclinado(q)) q.y = M.arred(q.y - M.min(q, 'y')); } }
-        if (fim) { proj.pecas = antesPega; antesPega = null; if (!cancela && !r.erro && r.mudadas) muda(() => r); else redesenha(); }
-        else if (!r.erro) { proj.pecas = r.pecas; mostraCena(true); }
-      },
       aoRodar: (eixo, graus, fim, cancela) => {
         antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
         const ja = M.inclinado(p) ? p.ang.g : 0; let alvo = ja + graus;
@@ -120,11 +115,13 @@
   function quaisSao(l) { const p = l.find(q => q.id === sel); return !p ? new Set() : juntos && juntos.has(sel) ? juntos : tudo ? new Set(l.filter(q => (q.modulo || 1) === (p.modulo || 1)).map(q => q.id)) : new Set([sel]); }
   function mostraCena(aMexer) {
     if (!cena) return; const p = peca(), tocam = new Set();
-    // a mexer, só se verifica o que se mexe; e mostra-se a verde quem lhe toca
+    // a mexer, só se verifica o que se mexe; marcas: os painéis com que ficou certo
     const q = quaisSao(proj.pecas), maus = new Set();
-    if (aMexer && p) { for (const a of proj.pecas) if (q.has(a.id)) for (const b of proj.pecas) if (!q.has(b.id) && !b.oculta && M.toca(a, b)) { if (M.sobrepostas([a, b]).length) { maus.add(a.id); maus.add(b.id); } else tocam.add(b.id); } }
+    if (aMexer && p) { for (const a of proj.pecas) if (q.has(a.id)) for (const b of proj.pecas) if (!q.has(b.id) && !b.oculta && M.toca(a, b)) { if (M.sobrepostas([a, b]).length) { maus.add(a.id); maus.add(b.id); } else if (M.inclinado(a) || M.inclinado(b)) tocam.add(b.id); } }
     else M.sobrepostas(proj.pecas).flat().forEach(z => maus.add(z.id));
-    cena.mostra({ pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor) });
+    if (marca && marca.sel !== sel) marca = null;
+    const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
+    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor) });
     if (!aMexer) poeAcoes();
   }
   function poeAcoes() {
@@ -149,7 +146,7 @@
   const D = window.Desenho, IC = { escolher: 'M5 3l13 8-6 1.5L9 19z', ret: 'M4 5h16v14H4z', h: 'M3 10h18v4H3z', v: 'M10 3h4v18h-4z' };
   const FERR = { escolher: 'Escolher', ret: 'Placa', h: 'Deitado', v: 'Ao alto' };
   const DICA = {
-    escolher: 'Toque num painel. Puxe as setas para o esticar, arraste-o para o mover ou rode-o.',
+    escolher: 'Toque num painel e mova-o pelas setas ou com o dedo. As medidas mudam-se na caixa.',
     ret: 'Arraste em diagonal, de um canto ao outro. Um toque num vão tapa-o.',
     h: 'Toque num vão para o atravessar com um painel deitado, ou arraste de ponta a ponta.',
     v: 'Toque num vão para o dividir com um painel ao alto, ou arraste de ponta a ponta.'
@@ -230,7 +227,7 @@
       ${modulos().map((m, i) => { const l = M.limites(proj.pecas.filter(q => (q.modulo || 1) === m)); return `<h3>${modulos().length > 1 ? 'Móvel ' + (i + 1) + ': medidas totais' : 'Medidas totais do móvel'}</h3><div class="g3">${[['x', 'Largura'], ['y', 'Altura'], ['z', 'Profundidade']].map(([a, t]) => `<label class="c">${t}<input inputmode="text" id="tot-${m}-${a}" data-tot="${m}|${a}" value="${n(l[a].tam)}"></label>`).join('')}</div>${modulos().length > 1 ? `<div class="fila"><button data-delmod="${m}">Apagar este móvel</button></div>` : ''}`; }).join('')}
       <div class="fila" style="margin-top:14px"><button class="p" data-f="desenhar">Desenhar</button><button data-f="novoPainel">+ Painel</button><button data-f="biblioteca">+ Móvel</button></div>
       ${proj.pecas.some(q => q.oculta) ? '<button data-f="mostraTudo">Mostrar os painéis escondidos</button>' : ''}
-      <p class="sub">Um dedo roda a vista, dois dedos aproximam. Toque num painel para o escolher e depois arraste-o, puxe as setas ou rode-o. Tocar outra vez escolhe o que está por trás.</p>`;
+      <p class="sub">Um dedo roda a vista, dois dedos aproximam. Toque num painel para o escolher e depois mova-o pelas setas ou arrastando-o. As setas nunca mudam o tamanho: para isso são as medidas aqui em baixo. Linha verde: encostou. Linha azul: ficou alinhado. Tocar outra vez escolhe o que está por trás.</p>`;
     const T = M.TIPOS[p.tipo].rot;
     return `<input id="pNome" data-campo="nome" value="${esc(p.nome)}" aria-label="Nome do painel" style="font-weight:600;font-size:18px;margin-bottom:12px" maxlength="60">
       ${caixaAvisos(F.avisos({ ...proj }).filter(a => a.includes('«' + p.nome + '»')), 'A verificar')}
@@ -361,7 +358,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 5 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 6 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

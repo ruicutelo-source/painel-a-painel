@@ -114,15 +114,6 @@
     return { peca: paraPeca(ext, esp), modulo };
   }
 
-  // esticar uma ponta com o dedo: devolve a medida nova, agarrada às faces vizinhas
-  function estica(pecas, id, eixo, lado, delta, tol) {
-    const p = pecas.find(q => q.id === id), outras = pecas.filter(q => q !== p && !q.oculta);
-    const v = (lado === 'max' ? max(p, eixo) : min(p, eixo)) + delta, mede = f => lado === 'max' ? f - min(p, eixo) : max(p, eixo) - f;
-    const f = faces(outras, eixo).filter(x => Math.abs(x - v) <= tol && mede(x) >= 10).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0];
-    let n = f === undefined ? m5(mede(v)) : mede(f);
-    if (eixo === 'y' && lado === 'min') n = Math.min(n, max(p, 'y'));
-    return Math.max(10, arred(n));
-  }
-  raiz.Desenho = { VISTAS, traca, estica };
+  raiz.Desenho = { VISTAS, traca };
   if (typeof module !== 'undefined') module.exports = raiz.Desenho;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 /* Desenho em 3D e toque. Trabalha em metros; os painéis vêm em mm. */
 (function () {
   const M = window.Motor, K = 0.001;
-  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoEsticar, aoRodar }) {
+  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoRodar }) {
     let rend;
     try { rend = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
     casa.prepend(rend.domElement);
@@ -32,7 +32,7 @@
       }
       cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5));
       chao.visible = !plana && Math.sin(elev) > 0.02 && !est.semChao;
-      rend.render(cena, cam); poeCotas(w, h); poePegas(w, h);
+      rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poePegas(w, h);
     }
     function poeCotas(w, h) {
       const lim = M.limites(est.pecas.filter(p => !p.oculta)), v = new THREE.Vector3();
@@ -48,9 +48,10 @@
       if (!deFrente || deCima) mete(cotas[2], xd + (deCima ? 60 : 0), lim.y.min - 60, (lim.z.min + lim.z.max) / 2, n(lim.z.tam));
       const s = est.pecas.find(p => p.id === est.sel);
       if (s && !s.oculta) { mete(cotas[3], s.x + M.tam(s, 'x') / 2, s.y + M.tam(s, 'y') / 2, s.z + M.tam(s, 'z') / 2, est.varios ? est.varios.size + ' painéis' : n(s.c) + ' × ' + n(s.l) + ' × ' + n(s.e) + (M.inclinado(s) ? '  ' + n(s.ang.g) + '°' : ''));
-        if (!plana) { cotas[3].hidden = false; cotas[3].style.transform = 'translate(8px,56px)'; } } // no 3D fica num sítio certo, longe das setas
+        cotas[3].hidden = false; cotas[3].style.transform = `translate(8px,${plana ? barra() : 56}px)`; } // num sítio certo, longe das setas
     }
     const EIX = { Frente: { h: 'x', v: 'y', sh: 1, sv: 1 }, Lado: { h: 'z', v: 'y', sh: -1, sv: 1 }, Topo: { h: 'x', v: 'z', sh: 1, sv: -1 } };
+    const alto = id => { const d = document.getElementById(id); return d ? d.offsetHeight : 90; }, barra = () => alto('desb') + 14; // onde acaba a barra de cima no modo de desenho
     const mmPx = () => 2 * dist * TG / casa.clientHeight / K;
     const V3 = o => new THREE.Vector3(o.x, o.y, o.z);
     const eixoVista = () => { const d = new THREE.Vector3(); cam.getWorldDirection(d); return ['x', 'y', 'z'].sort((i, j) => Math.abs(d[j]) - Math.abs(d[i]))[0]; };
@@ -68,19 +69,39 @@
       d.addEventListener('pointerup', f(false)); d.addEventListener('pointercancel', f(true));
     };
     let pegado = false;
-    // setas para esticar: duas por cada medida do painel (nunca na espessura)
-    const pegas = [['c', 'min'], ['c', 'max'], ['l', 'min'], ['l', 'max']].map(([k, lado]) => {
-      const d = document.createElement('div'); d.className = 'pega'; d.hidden = true; d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 7.5L2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5"/></svg>'; casa.append(d);
-      let g = null, ult = 0;
+    // setas para mover: uma por cada direção (largura, altura, fundo). Nunca mudam medidas.
+    const quem = () => est.varios ? est.pecas.filter(p => est.varios.has(p.id) && !p.oculta) : est.pecas.filter(p => p.id === est.sel && !p.oculta);
+    const NOMES = { x: 'Mover para a esquerda ou direita', y: 'Mover para cima ou baixo', z: 'Mover para a frente ou trás' };
+    const pegas = M.EIXOS.map(a => {
+      const d = document.createElement('div'); d.className = 'pega'; d.hidden = true; d.title = NOMES[a]; d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 7.5L2.5 12 7 16.5M17 7.5l4.5 4.5-4.5 4.5"/></svg>'; casa.append(d);
+      let g = null; const u = new THREE.Vector3(); u[a] = 1;
       prende(d, e => {
-        const s = est.pecas.find(p => p.id === est.sel), a = M.eixoDe(s, k), u = V3(M.dirDe(s, a)), p0 = V3(M.centro(s)).multiplyScalar(K);
-        g = { u, p0, t0: naReta(e, p0, u), x: e.clientX, y: e.clientY }; ult = 0;
+        const l = M.limites(quem()), p0 = new THREE.Vector3(...M.EIXOS.map(b => (l[b].min + l[b].max) / 2 * K)); g = { p0, t0: naReta(e, p0, u), x: e.clientX, y: e.clientY, andou: false };
       }, e => {
-        const t = naReta(e, g.p0, g.u); if (t === null || g.t0 === null) return; ult = (t - g.t0) / K;
-        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 4) { g.andou = true; aoEsticar(k, lado, ult, 9 * mmPx(), false); }
-      }, (e, cancela) => aoEsticar(k, lado, ult, 9 * mmPx(), true, cancela || !g.andou));
-      return { d, k, lado };
+        if (!g.andou && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 3) return;
+        const t = naReta(e, g.p0, u); if (t === null || g.t0 === null || Math.abs(t - g.t0) > 30) return;
+        g.andou = true; aoMover({ x: 0, y: 0, z: 0, [a]: (t - g.t0) / K }, 9 * mmPx());
+      }, (e, cancela) => aoLargar(g.andou && !cancela));
+      return { d, a, u };
     });
+    // linhas de encaixe, por cima de tudo e nos dois painéis
+    const NS = 'http://www.w3.org/2000/svg', linhas = document.createElementNS(NS, 'svg'); linhas.setAttribute('class', 'linhas'); casa.insertBefore(linhas, rend.domElement.nextSibling);
+    const letreiro = document.createElement('div'); letreiro.className = 'encaixe'; letreiro.hidden = true; casa.append(letreiro);
+    function poeLinhas(w, h) {
+      const ms = est.sep || traco ? [] : est.marcas || []; linhas.replaceChildren(); letreiro.hidden = !ms.length; if (!ms.length) return;
+      const ja = new Set(), v = new THREE.Vector3(), COR = { encostado: '#16e07f', chao: '#16e07f' };
+      const faz = (p, m) => {
+        const k = [p.id, m.a, m.f].join(); if (ja.has(k)) return; ja.add(k);
+        const [b, c] = M.EIXOS.filter(z => z !== m.a);
+        const pts = [['min', 'min'], ['max', 'min'], ['max', 'max'], ['min', 'max']].map(([i, j]) => { v[m.a] = m.f * K; v[b] = M[i](p, b) * K; v[c] = M[j](p, c) * K; v.project(cam); return ((v.x + 1) / 2 * w).toFixed(1) + ',' + ((1 - v.y) / 2 * h).toFixed(1); }).join(' ');
+        for (const [cor, g] of [['#0b1f24', 7], [COR[m.como] || '#4cc3ff', 4]]) { const l = document.createElementNS(NS, 'polygon'); l.setAttribute('points', pts); l.setAttribute('stroke', cor); l.setAttribute('stroke-width', g); linhas.append(l); }
+      };
+      const ordem = [...ms].sort((x, y) => (x.como === 'encostado') - (y.como === 'encostado')); // o verde fica por cima do azul
+      for (const m of ordem) { if (m.q) faz(m.q, m); faz(m.p, m); }
+      const diz = (como, t) => { const n = [...new Set(ms.filter(m => m.como === como).map(m => m.q ? m.q.nome : 'chão'))]; return n.length ? t + n.slice(0, 2).join(', ') + (n.length > 2 ? ' e mais ' + (n.length - 2) : '') : ''; };
+      letreiro.textContent = [diz('encostado', 'Encostado: '), diz('chao', 'Assente no '), diz('alinhado', 'Alinhado: '), diz('centrado', 'Centrado com: ')].filter(Boolean).join(' · ');
+      letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 26 : 82) + 'px';
+    }
     // botão para rodar, em torno do eixo que aponta para quem olha
     const gira = document.createElement('div'); gira.className = 'gira'; gira.hidden = true; gira.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 15.500a8.700 8.700 0 0 1 17 0M1 10.800l2.500 5 5-2.300M23 10.800l-2.500 5-5-2.300"/></svg>'; casa.append(gira);
     { let g = null, ult = 0;
@@ -94,19 +115,27 @@
       }, (e, cancela) => aoRodar(g.eixo, ult, true, cancela || Math.abs(ult) < 0.5));
     }
     function poePegas(w, h) {
-      const s = !traco && !est.sep && !est.varios && est.pecas.find(p => p.id === est.sel && !p.oculta && p.id !== '_traco'); gira.hidden = !s;
-      for (const g of pegas) g.d.hidden = true; if (!s) return;
-      const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = V3(M.centro(s)).multiplyScalar(K), c0 = px(ct);
+      const g0 = !traco && !est.sep ? quem().filter(p => p.id !== '_traco') : [], l = g0.length && M.limites(g0); gira.hidden = !l || !!est.varios;
+      for (const g of pegas) g.d.hidden = true; if (!l) return;
+      const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = new THREE.Vector3(...M.EIXOS.map(a => (l[a].min + l[a].max) / 2 * K)), c0 = px(ct);
       let topo = c0.y, dir = c0.x;
-      for (const i of [-1, 1]) for (const j of [-1, 1]) for (const l of [-1, 1]) { const v = ct.clone(); [['x', i], ['y', j], ['z', l]].forEach(([a, k]) => v.addScaledVector(V3(M.dirDe(s, a)), k * M.tam(s, a) / 2 * K)); const o = px(v); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
-      const livres = [], cimo = plana ? 110 : 76, fundo = h - (plana ? 60 : (document.getElementById('baixo') || {}).offsetHeight + 34 || 128); // zona sem botões
-      for (const g of pegas) {
-        const a = M.eixoDe(s, g.k), u = V3(M.dirDe(s, a)), sg = g.lado === 'max' ? 1 : -1, p = px(ct.clone().addScaledVector(u, sg * s[g.k] / 2 * K)), ref = px(ct.clone().addScaledVector(u, sg * 0.1)), dx = ref.x - c0.x, dy = ref.y - c0.y, n = Math.hypot(dx, dy);
-        if (n < 0.1 / K / mmPx() * 0.12) continue; // este lado aponta para quem olha: não se consegue puxar
-        const meio = Math.hypot(p.x - c0.x, p.y - c0.y), fora = 17 + Math.max(0, 50 - 2 * meio) / 2;
-        const x = Math.max(22, Math.min(w - 22, p.x + dx / n * fora)), y = Math.max(cimo, Math.min(fundo, p.y + dy / n * fora));
+      for (const i of ['min', 'max']) for (const j of ['min', 'max']) for (const k of ['min', 'max']) { const o = px(new THREE.Vector3(l.x[i] * K, l.y[j] * K, l.z[k] * K)); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
+      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (alto(plana ? 'desop' : 'baixo') + 34); // zona sem botões
+      const olha = cam.getWorldDirection(new THREE.Vector3()), poeX = v => Math.max(22, Math.min(w - 22, v)), poeY = v => Math.max(cimo, Math.min(fundo, v));
+      let ladoZ = 0;
+      for (const a of ['y', 'z', 'x']) {
+        const g = pegas.find(q => q.a === a), ref = px(ct.clone().addScaledVector(g.u, 0.1)); let dx = ref.x - c0.x, dy = ref.y - c0.y; const n = Math.hypot(dx, dy);
+        if (n < 0.1 / K / mmPx() * 0.17) continue; // esta direção aponta para quem olha: não se consegue puxar
+        // altura: por cima; fundo: do lado de quem olha; largura: para o lado contrário ao da seta do fundo
+        const sg = a === 'y' ? (dy <= 0 ? 1 : -1) : a === 'z' ? (olha.z < 0 ? 1 : -1) : (ladoZ ? (dx * ladoZ < 0 ? 1 : -1) : dx >= 0 ? 1 : -1);
+        dx *= sg / n; dy *= sg / n; if (a === 'z') ladoZ = Math.sign(dx) || -1;
+        const p = px(ct.clone().addScaledVector(g.u, sg * l[a].tam / 2 * K)); let x = poeX(p.x + dx * 24), y = poeY(p.y + dy * 24);
+        const bate = (u, v) => livres.some(([i, j]) => Math.hypot(i - u, j - v) < 46);
+        for (let i = 1; i < 14 && bate(x, y); i++) { x = poeX(p.x + dx * (24 + 10 * i)); y = poeY(p.y + dy * (24 + 10 * i)); }
+        for (let i = 1; i < 9 && bate(x, y); i++) { const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 24, u = poeX(x - dy * s), v = poeY(y + dx * s); if (!bate(u, v)) { x = u; y = v; } }
         g.d.hidden = false; g.d.style.transform = `translate(${x - 22}px,${y - 22}px)`; g.d.firstChild.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`; livres.push([x, y]);
       }
+      if (gira.hidden) return;
       // o botão de rodar fica no canto de cima, fora do caminho das setas
       let gx = Math.max(26, Math.min(w - 26, dir + 30)), gy = Math.max(cimo, Math.min(fundo, topo - 14));
       for (let i = 0; i < 6 && livres.some(([x, y]) => Math.hypot(x - gx, y - gy) < 48); i++) { if (gy + 50 < fundo) gy += 50; else if (gx + 50 < w - 26) gx += 50; else gx -= 50; }
@@ -227,7 +256,7 @@
       rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); mostra({ sel, sep, semChao: false }); return u;
     }
     return { mostra, enquadra, vista, desenhar, get angulos() { return { azim, elev, cima: cam.up.toArray() }; },
-      get pegas() { return pegas.filter(g => !g.d.hidden).map(g => { const q = g.d.getBoundingClientRect(); return { k: g.k, lado: g.lado, x: q.left + 22, y: q.top + 22 }; }); },
+      get pegas() { return pegas.filter(g => !g.d.hidden).map(g => { const q = g.d.getBoundingClientRect(); return { a: g.a, x: q.left + 22, y: q.top + 22 }; }); },
       noEcra(x, y, z) { const v = new THREE.Vector3(x * K, y * K, z * K).project(cam), q = c.getBoundingClientRect(); return { x: q.left + (v.x + 1) / 2 * q.width, y: q.top + (1 - v.y) / 2 * q.height }; },
       vistas: Object.keys(VISTAS), foto, eixoVista, get gira() { const q = gira.getBoundingClientRect(); return gira.hidden ? null : { x: q.left + 24, y: q.top + 24 }; }, get malhas() { return malhas; }, ecra(id) { const m = malhas.find(q => q.userData.id === id), v = m.position.clone().project(cam), r = c.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; } };
   };
