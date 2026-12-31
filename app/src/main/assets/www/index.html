@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Painel a Painel</title>
+<meta name="claude:search" content="Aplicação para desenhar móveis em 3D, em português, desenhando com o dedo e dimensionando cada painel um a um. Tem biblioteca de móveis, lista de peças, planos de corte, furação, custos e exportação para PDF, DXF e CSV. Área de trabalho 3D clara a ecrã inteiro, com barra de ferramentas em baixo. Também: desenho de móveis, CAD de marcenaria, otimizador de corte.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10282d);--ink:light-dark(#10282d,#eef5f3);--sub:light-dark(#4d6469,#a9c0c0);--lin:light-dark(#d3dddc,#2b4a50);--campo:light-dark(#f2f6f5,#183840);--pet:#17414a;--ac:#ff7a1a;--mau:light-dark(#b3261e,#ff9c8f)}
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#fff;--ink:#10282d;--sub:#4d6469;--lin:#d3dddc;--campo:#f2f6f5;--mau:#b3261e}.folhinha{background:#dfe5e4!important}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--lin);background:var(--campo);border-radius:8px;cursor:pointer;font-weight:500}
+button.p{background:var(--ac);border-color:var(--ac);color:#241000;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+input,select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--lin);background:var(--campo);border-radius:8px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--ac);flex:none}
+input[type=color]{padding:4px}
+:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
+h2{font-size:20px;line-height:1.15;margin:0 0 10px}h3{font-size:16px;margin:20px 0 8px}
+p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#topo{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--lin);flex:none}
+#topo #bProj{flex:1;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:17px;background:none;border-color:transparent}
+#topo .ic{padding:0;width:44px;font-size:20px;flex:none}
+#corpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr);min-height:0}body.folha #corpo{grid-template-columns:minmax(0,1fr) minmax(330px,400px)}body:not(.folha) #lado{display:none}
+#esq{position:relative;display:flex;flex-direction:column;min-height:0}
+#cena{flex:1;position:relative;color:#10282d;background:linear-gradient(#f7f8f8,#eceeee 45%,#dfe3e3);overflow:hidden;min-height:0}
+#cena canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#vistas{display:flex;gap:6px;flex-wrap:wrap;position:absolute;left:8px;z-index:3}
+#baixo{position:absolute;left:8px;right:8px;bottom:80px;display:flex;gap:8px;align-items:center;z-index:3;pointer-events:none}#baixo>*{pointer-events:auto}
+#cena #bIman{width:46px;padding:0;display:grid;place-items:center;flex:none}#bIman svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+#cena #pilula{color:#1769a8;font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lsep{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:15px}#lsep input{width:min(200px,28vw);min-height:30px;padding:0;accent-color:var(--ac)}
+#vistas{top:8px}
+#acoes{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;overflow-x:auto;scrollbar-width:none;background:var(--bg);border-top:1px solid var(--lin);padding:4px 6px}#acoes::-webkit-scrollbar{display:none}
+#acoes button{flex:1 0 auto;min-width:66px;max-width:124px;min-height:62px;padding:5px 6px 3px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13.5px;font-weight:500;white-space:nowrap}
+#acoes svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#acoes .mau,#cena .mau{color:#c0271c;font-weight:700}@media(prefers-color-scheme:dark){#acoes .mau{color:#ff9c8f}}#acoes .cheio{color:#c24f00;font-weight:700}@media(prefers-color-scheme:dark){#acoes .cheio{color:var(--ac)}}
+#acoes button[aria-pressed=true]{background:color-mix(in srgb,#2f8fd8 20%,transparent)}#acoes i{flex:none;width:1px;background:var(--lin);margin:8px 5px}
+#acoes.calmo{justify-content:safe center;gap:10px}#acoes.calmo button{flex:0 0 auto;min-width:92px}
+body.desenho #desop{bottom:80px}
+#rolo{position:absolute;left:0;right:0;bottom:71px;z-index:4;background:var(--bg);border-top:1px solid var(--lin);box-shadow:0 -3px 10px #0002}#rolo .ab{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--lin)}#rolo .ab button{border:0;border-radius:0;background:none;border-bottom:3px solid transparent;flex:none}#rolo .ab button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}#rolo .ab [data-fr]{margin-left:auto;font-size:19px}
+#rolo .am{display:flex;gap:4px;overflow-x:auto;padding:8px}#rolo .am button{flex:none;width:92px;padding:6px 4px;border:2px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;font-size:13px;line-height:1.15}#rolo .am button[aria-pressed=true]{border-color:#2f8fd8;font-weight:700}
+#rolo span{width:58px;height:58px;border-radius:10px;border:1px solid #0005;display:grid;place-items:center;font-size:28px}#rolo span.veio{background-image:repeating-linear-gradient(92deg,#0000 0 5px,#0002 5px 6px,#0000 6px 11px,#fff2 11px 12px)}
+#cena button,#lsep{background:#fff;color:#10282d;border:1px solid #d3dada;min-height:44px;border-radius:10px;font-size:15px;box-shadow:0 1px 3px #0000001f}
+#cena button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#241000}
+#modos label{display:flex;align-items:center;gap:8px;padding:0 10px}#modos input[type=range]{width:90px;min-height:30px;padding:0;accent-color:var(--ac)}
+.cota{position:absolute;left:0;top:0;pointer-events:none;background:#fff;border:1px solid #c9d2d2;color:#10282d;font-weight:600;font-size:14px;padding:0 6px;border-radius:4px;white-space:nowrap}
+.linhas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke-linejoin:round}.linhas polygon{fill:none}
+.encaixe{position:absolute;left:8px;max-width:calc(100% - 16px);pointer-events:none;background:#ff9a4d;color:#2a1200;font-weight:600;font-size:14px;padding:1px 7px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}.encaixe.verde{background:#3fd98f;color:#03291a}
+.cota.sel{background:#2f8fd8;border-color:#2f8fd8;color:#fff}
+#desb{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;z-index:3;pointer-events:none}#desb>*{pointer-events:auto}
+#cena .gr{display:flex}#cena .gr button{border-radius:0;margin-left:-1px}#cena .gr button:first-child{border-radius:8px 0 0 8px;margin-left:0}#cena .gr button:last-child{border-radius:0 8px 8px 0}
+#desb svg{width:22px;height:22px;display:block}#desb button.fr{display:flex;align-items:center;gap:6px;padding:0 10px}
+#cena button.forte{background:var(--ac);border-color:var(--ac);color:#241000;font-weight:600}
+#desop{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;z-index:3;pointer-events:none}#desop label{pointer-events:auto;color:#3d5156;font-size:13px;background:#fff;border:1px solid #d3dada;border-radius:10px;padding:3px 8px 5px}
+#desop select,#desop input{min-height:38px;width:auto;max-width:190px;background:#f2f6f5;color:#10282d;border-color:#d3dddc;display:block;padding:0 6px}#desop input{width:112px}
+#dica{flex-basis:100%;display:flex}#dica span{color:#eef5f3;font-size:14px;background:#0f3038e0;border-radius:8px;padding:5px 10px}
+.pega,.gira{position:absolute;left:0;top:0;width:44px;height:44px;display:grid;place-items:center;touch-action:none;cursor:grab;z-index:2}.gira{width:48px;height:48px}
+.pega svg{width:34px;height:34px;padding:5px 3px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0007;fill:none;stroke:#10282d;stroke-width:2.4}.gira svg{width:46px;height:46px;padding:9px;background:#fff;border-radius:50%;box-shadow:0 1px 6px #0008;fill:none;stroke:#c24f00;stroke-width:2.4}
+body.desenho #vistas,body.desenho #baixo{display:none}
+#carrega{position:absolute;inset:0;display:grid;place-items:center;color:#10282d}
+#lado{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--lin)}
+#abas #fFolha{flex:0 0 46px;font-size:20px}#abas{display:flex;flex:none;border-bottom:1px solid var(--lin)}
+#abas button{flex:1;padding:0 4px;border:0;border-radius:0;background:none;border-bottom:3px solid transparent}
+#abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
+#painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
+@media(max-width:760px),(orientation:portrait){body.folha #corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 46%}#lado{border-left:0;border-top:1px solid var(--lin)}}
+@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 9px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
+.fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
+.med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
+.med button{padding:0;font-size:20px}.med input{text-align:center;font-weight:600;font-size:18px}
+.seg{display:flex;border:1px solid var(--lin);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1;border:0;border-radius:0;background:var(--campo);padding:0 6px}.seg button[aria-pressed=true]{background:var(--pet);color:#fff}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.g3 button,.g2 button{padding:0 4px}
+label.c{display:block;font-size:14px;color:var(--sub)}label.c input,label.c select{margin-top:3px;color:var(--ink);font-size:16px}
+label.v{display:flex;gap:9px;align-items:center;min-height:40px}
+.av{border:1px solid var(--mau);color:var(--mau);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:15px}.av ul{margin:4px 0 0;padding-left:18px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:600;text-align:start;font-size:13px;color:var(--sub)}td,th{padding:6px 4px;border-bottom:1px solid var(--lin);vertical-align:middle}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}tr.sel td{background:color-mix(in srgb,var(--ac) 22%,transparent)}
+#tp input{min-height:40px;padding:0 4px;text-align:center}#tp td:first-child{width:38%;cursor:pointer}
+.scroll{overflow-x:auto}
+svg.pl{width:100%;height:auto;display:block;background:var(--campo);border:1px solid var(--lin);margin:6px 0 14px}
+svg.placa{background:#fff}.folhinha{background:light-dark(#dfe5e4,#0b1f23);border-radius:8px;padding:10px;display:grid;place-items:center;margin:4px 0 10px}.folhinha svg{max-width:100%;max-height:min(480px,50vh);box-shadow:0 1px 8px #0005}
+dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;overflow-y:auto}
+dialog::backdrop{background:#0008}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px}
+.mods button{min-height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;line-height:1.15;font-size:15px}
+.mods svg{height:56px;width:100%}.mods button[aria-pressed=true]{border:2px solid var(--ac)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chips button{min-width:52px;padding:0 10px}.chips button[aria-pressed=true]{background:var(--pet);border-color:var(--pet);color:#fff}
+.lst button{width:100%;text-align:start;margin-bottom:6px}
+#aviso{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#10282d;color:#fff;border:1px solid #5b8c95;padding:11px 16px;border-radius:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+body.rolando #aviso{bottom:auto;top:130px}
+</style>
+<header id="topo">
+  <button id="bProj" title="Projetos">Painel a Painel</button>
+  <button class="ic" id="bDes" aria-label="Anular" title="Anular">↶</button>
+  <button class="ic" id="bRef" aria-label="Refazer" title="Refazer">↷</button>
+  <button class="tx" id="bExp">Exportar</button>
+  <button class="p tx" id="bNovo">+ Móvel</button>
+</header>
+<main id="corpo">
+  <div id="esq">
+  <section id="cena" aria-label="Desenho em 3D">
+    <div id="carrega">A preparar o desenho em 3D…</div>
+    <div id="vistas"></div>
+    <div id="baixo">
+      <button id="bIman" aria-pressed="true" aria-label="Íman" title="Íman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4.500v8a2.500 2.500 0 0 1-5 0V4zM5 8.500h4.500M14.500 8.500H19"/></svg></button>
+      <button id="pilula" title="Abrir as medidas" hidden></button>
+      <label id="lsep" hidden>Separar <input type="range" id="sep" min="0" max="100" value="0"></label>
+    </div>
+    <div id="desb" hidden></div>
+    <div id="desop" hidden></div>
+  </section>
+  <div id="rolo" aria-label="Materiais" hidden></div>
+  <nav id="acoes" aria-label="Ferramentas"></nav>
+  </div>
+  <section id="lado">
+    <div id="abas" role="tablist"></div>
+    <div id="painel"></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="aviso" role="status" hidden></div>
+<input type="file" id="fich" accept=".json,application/json" hidden>
+<script src="motor.js"></script>
+<script src="biblioteca.js"></script>
+<script src="fabrico.js"></script>
+<script src="catalogo.js"></script>
+<script src="desenho.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="cena.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

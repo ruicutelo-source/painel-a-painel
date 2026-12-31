@@ -1,0 +1,47 @@
+name: APK
+on: { push: { branches: [android] } }
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Gerar
+        env: { CHAVE_SENHA: provisoria } # chave só para as provas; a definitiva nunca passa por aqui
+        run: |
+          mkdir -p saida
+          keytool -genkeypair -keystore "$RUNNER_TEMP/chave.p12" -storetype PKCS12 -storepass provisoria -alias painel -keyalg RSA -validity 30 -dname "CN=Provas"
+          export CHAVE_FICHEIRO="$RUNNER_TEMP/chave.p12"
+          curl -sSLo /tmp/g.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip && unzip -q /tmp/g.zip -d /tmp
+          /tmp/gradle-8.9/bin/gradle --no-daemon -q assembleRelease assembleDebug 2>&1 | tee saida/gerar.txt
+          rm "$CHAVE_FICHEIRO"
+          cp app/build/outputs/apk/release/app-release.apk saida/Painel_a_Painel.apk
+          cp $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/lib/apksigner.jar saida/
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          { $BT/apksigner verify --verbose --print-certs saida/Painel_a_Painel.apk; $BT/aapt2 dump badging saida/Painel_a_Painel.apk; } > saida/apk.txt 2>&1
+      - name: Provar num Android a sério (emulador)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; export PATH=$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools
+          yes | $S/sdkmanager --install emulator platform-tools "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | $S/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+          emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 3072 > saida/emulador.txt 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 15; node testes/prova.mjs app/build/outputs/apk/debug/app-debug.apk saida/Painel_a_Painel.apk 2>&1 | tee saida/prova.txt
+          if [ -f final/Painel_a_Painel.apk ]; then # o ficheiro que vai ser entregue, tal e qual
+            adb uninstall pt.rui.painelapainel; adb shell rm -rf "'/sdcard/Documents/Painel a Painel'"; adb logcat -c; adb install final/Painel_a_Painel.apk
+            adb shell am start -W -n pt.rui.painelapainel/.Principal; sleep 12; adb exec-out screencap -p > saida/7-entregue.png
+            adb shell input keyevent 3; sleep 5; { adb shell ls -l "'/sdcard/Documents/Painel a Painel'"; adb logcat -d -s AndroidRuntime:E Painel:E; } | tee saida/entregue.txt
+          fi
+      - name: Entregar
+        if: always()
+        run: |
+          cd saida && git init -q && git checkout -q -b apk && git add -A
+          git -c user.name=robo -c user.email=robo@users.noreply.github.com commit -qm "APK e provas"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

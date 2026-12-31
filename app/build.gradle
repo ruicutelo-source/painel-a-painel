@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'pt.rui.painelapainel'
+    compileSdk 34
+    defaultConfig { applicationId 'pt.rui.painelapainel'; minSdk 29; targetSdk 34; versionCode 100; versionName '10' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs { create('minha') {
+        def f = System.getenv('CHAVE_FICHEIRO')
+        if (f) { storeFile file(f); storePassword System.getenv('CHAVE_SENHA'); keyAlias 'painel'; keyPassword System.getenv('CHAVE_SENHA') }
+    } }
+    buildTypes {
+        release { minifyEnabled false; if (System.getenv('CHAVE_FICHEIRO')) signingConfig signingConfigs.minha }
+        debug { if (System.getenv('CHAVE_FICHEIRO')) signingConfig signingConfigs.minha }
+    }
+    androidResources { ignoreAssetsPattern '!.git:!.svn:!CVS:!thumbs.db' }
+}
