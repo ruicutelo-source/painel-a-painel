@@ -139,7 +139,7 @@
       const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = new THREE.Vector3(...M.EIXOS.map(a => (l[a].min + l[a].max) / 2 * K)), c0 = px(ct);
       let topo = c0.y, dir = c0.x;
       for (const i of ['min', 'max']) for (const j of ['min', 'max']) for (const k of ['min', 'max']) { const o = px(new THREE.Vector3(l.x[i] * K, l.y[j] * K, l.z[k] * K)); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
-      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (plana ? alto('desop') : Math.max(alto('baixo'), alto('rolo')) + alto('acoes')) - 34; // zona sem botões
+      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (Math.max(alto(plana ? 'desop' : 'baixo'), alto('rolo')) + alto('acoes')) - 34; // zona sem botões
       const olha = cam.getWorldDirection(new THREE.Vector3()), poeX = v => Math.max(22, Math.min(w - 22, v)), poeY = v => Math.max(cimo, Math.min(fundo, v));
       let ladoZ = 0;
       for (const a of ['y', 'z', 'x']) {
@@ -186,7 +186,7 @@
       const lim = M.limites(est.pecas) || { x: { min: 0, max: 800, tam: 800 }, y: { min: 0, max: 800, tam: 800 }, z: { min: 0, max: 400, tam: 400 } };
       alvo.set((lim.x.min + lim.x.max) / 2 * K, (lim.y.min + lim.y.max) / 2 * K, (lim.z.min + lim.z.max) / 2 * K);
       const asp = Math.min(1, casa.clientWidth / casa.clientHeight);
-      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.35, (H - 300) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
+      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.35, (H - 350) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
       const r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
       dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(0.6, (casa.clientHeight - 150) / casa.clientHeight)); desenha();
     }
@@ -226,7 +226,7 @@
       if (dedos.size > 1 && traco) { traco = null; andou = 99; aoTracar(null); }
       if (dedos.size === 1 && plana && est.ferr) traco = ponto(e);
       else if (dedos.size === 1 && !est.sep) { // o painel escolhido (ou os unidos a ele) agarra-se diretamente
-        const pt = plana && ponto(e), h = plana ? (planos(e).some(q => q.id === est.sel) ? { point: new THREE.Vector3(pt.x * K, pt.y * K, pt.z * K) } : null) : (q => q && (q.object.userData.id === est.sel || (est.varios && est.varios.has(q.object.userData.id))) ? q : null)(alvos(e)[0]);
+        const pt = plana && ponto(e), h = plana ? (planos(e).some(q => q.id === est.sel || (est.varios && est.varios.has(q.id))) ? { point: new THREE.Vector3(pt.x * K, pt.y * K, pt.z * K) } : null) : (q => q && (q.object.userData.id === est.sel || (est.varios && est.varios.has(q.object.userData.id))) ? q : null)(alvos(e)[0]);
         if (h) {
           // move no plano mais de frente para quem olha
           const a = eixoVista(), nrm = new THREE.Vector3(); nrm[a] = 1;
