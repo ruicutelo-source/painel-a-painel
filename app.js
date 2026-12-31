@@ -161,7 +161,7 @@
     a.classList.toggle('calmo', !p && !varios);
     const n = quaisSao(proj.pecas).size, mods = new Set(proj.pecas.map(q => q.modulo || 1)).size, ha = proj.pecas.length > 0;
     const b = (k, t, on, c) => `<button data-ac="${k}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`;
-    const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
+    const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n > 1 && n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
     a.dataset.com = p ? 'sim' : 'nao';
     a.innerHTML = p
       ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
@@ -267,7 +267,7 @@
       if (r.erro) mostraCena(); else cena.mostra({ pecas: [...proj.pecas, { id: '_traco', nome: '', funcao: 'estrutura', mat: m.id, ...r.peca }], sel: '_traco' });
       return;
     }
-    if (r.erro) { mostraCena(); return diz(r.erro); }
+    if (r.erro) { if (t.toque && t.sob) { escolhe(t.sob); return redesenha(); } mostraCena(); return diz(r.erro); }
     muda(() => {
       const porta = especial === 'porta', fino = especial === 'costas' || m.esp < 8;
       const base = porta ? 'Porta' : fino ? (r.peca.tipo === 'frontal' ? 'Costas' : 'Painel fino') : { horizontal: 'Painel deitado', lateral: 'Painel ao alto', frontal: 'Painel de frente' }[r.peca.tipo];
@@ -465,7 +465,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 9.2 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 9.3 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

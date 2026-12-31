@@ -242,7 +242,7 @@
     c.addEventListener('pointermove', e => {
       const d = dedos.get(e.pointerId); if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy); longe = dedos.size > 1 ? 99 : Math.max(longe, Math.hypot(e.clientX - toque0.x, e.clientY - toque0.y)); d.x = e.clientX; d.y = e.clientY;
-      if (traco) { if (andou > 8) aoTracar({ de: traco, ate: ponto(e), tol: 14 * mmPx(), toque: false, fim: false }); return; }
+      if (traco) { if (longe > 12) aoTracar({ de: traco, ate: ponto(e), tol: 14 * mmPx(), toque: false, fim: false }); return; }
       if (arr) {
         alvos(e); const q = new THREE.Vector3();
         if (raio.ray.intersectPlane(arr.plano, q) && andou > 6 && q.distanceTo(arr.de) < 30) { const v = q.sub(arr.de); aoMover({ x: v.x / K, y: v.y / K, z: v.z / K, [arr.a]: 0 }, 9 * mmPx()); }
@@ -254,7 +254,12 @@
     });
     const larga = (e, cancela) => {
       if (!dedos.delete(e.pointerId)) return; ini = null; clearTimeout(espera);
-      if (traco) { const de = traco; traco = null; aoTracar(cancela ? null : { de, ate: ponto(e), tol: 14 * mmPx(), toque: andou <= 8, fim: true }); return; }
+      if (traco) {
+        const de = traco, toque = longe <= 12, h = toque && !cancela ? planos(e) : [], t = h.find(q => q.topo && q.d <= 9 * mmPx()); traco = null;
+        // com uma ferramenta de desenho ligada, um toque em cima de um painel escolhe-o
+        if (t) { aoTracar(null); aoEscolher(t.id); return; }
+        aoTracar(cancela ? null : { de, ate: ponto(e), tol: 14 * mmPx(), toque, sob: h[0] && h[0].id, fim: true }); return;
+      }
       if (arr) { arr = null; aoLargar(andou > 6 && !cancela); if (andou > 6 || cancela) return; } // um simples toque segue para a escolha
       if (dedos.size || longe > 12 || cancela || demorou) return; // o dedo treme sempre um pouco: até 12 px ainda é um toque
       const h = plana ? planos(e).map(q => q.id) : [...new Set(alvos(e).map(q => q.object.userData.id))];
