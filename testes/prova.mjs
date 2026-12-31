@@ -17,7 +17,7 @@ const abre = async () => { sh(`am start -W -n ${PK}/.Principal`); await dorme(4)
 const clica = s => J(`document.querySelector(${JSON.stringify(s)}).click()`);
 fs.mkdirSync('saida', { recursive: true });
 try {
-  adb('install', '-r', process.argv[2]); await abre();
+  adb('logcat', '-G', '16M'); adb('install', '-r', process.argv[2]); await abre();
   diz(await J('!!window.Nativo'), 'base de dados própria ligada', await J('navigator.userAgent.match(/Chrome.[0-9]+/)[0]'));
   diz(await J('!!__app.cena'), '3D funciona'); diz(await J('__app.proj.pecas.length') === 12, 'armário de exemplo'); foto('1-inicio');
   diz(await J('localStorage.length') === 0, 'nada fica no navegador');
@@ -36,6 +36,7 @@ try {
   let limpou = ''; try { limpou = sh('pm clear com.android.chrome').trim(); } catch { limpou = 'sem Chrome no emulador'; } sh(`am force-stop ${PK}`); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 2, 'limpar o Chrome não apaga nada', limpou);
   // exportar
   for (const k of ['csv', 'json']) { await clica('#bExp'); await clica(`[data-ex=${k}]`); await dorme(2); await clica('#dlg [data-fecha]'); }
+  for (let i = 0; i < 12; i++) { await clica('#bExp'); await clica(`[data-ex=${['csv', 'json', 'dxf'][i % 3]}]`); await dorme(.6); await clica('#dlg [data-fecha]'); } diz(true, 'doze exportações seguidas');
   await clica('#bExp'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
   await dorme(2); diz(/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'com o PDF aberto, o ícone volta à app');
   const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências', '\n' + dl);
@@ -51,4 +52,5 @@ try {
   sh('input keyevent 3'); await dorme(1); adb('install', '-r', '-d', process.argv[2]); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === antes, 'instalar por cima mantém os projetos', antes);
   const er = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'Painel:E').split('\n').filter(l => / E /.test(l)); diz(!er.length, 'sem falhas no registo', er.slice(0, 5).join('\n'));
 } catch (e) { diz(false, 'parou', e.stack); try { foto('erro'); console.log(adb('logcat', '-d', '-t', '150', '*:W')); } catch {} }
+try { fs.writeFileSync('saida/log.txt', adb('logcat', '-d', '-b', 'main,system,crash,events')); } catch {}
 console.log(falhas + ' falhas'); process.exit(falhas ? 1 : 0);
