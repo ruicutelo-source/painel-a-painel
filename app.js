@@ -19,6 +19,9 @@
     base.cfg = { serra: num(o.serra, 4, 0, 20), apara: num(o.apara, 10, 0, 100), orla: num(o.orla, 1, 0, 5), precoOrla: num(o.precoOrla, 0), ligacao: F.LIGACOES[o.ligacao] ? o.ligacao : 'confirmat', copo: num(o.copo, 22.5, 18, 30) };
     for (const k in x.precos || {}) base.precos[String(k).slice(0, 80)] = num(x.precos[k], 0);
     base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: p.abre === 'dir' ? 'dir' : 'esq' } : {}) }));
+    // medidas marcadas com a fita: presas aos painéis, que aqui ganham números novos
+    const velhos = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]), troca = new Map(velhos.map((p, i) => [p.id, base.pecas[i].id])), pt = q => q && Array.isArray(q.d) && q.d.length === 3 && (q.p === null || troca.has(q.p)) ? { p: q.p === null ? null : troca.get(q.p), d: q.d.map(v => num(v, 0, -1e5, 1e5)) } : null;
+    const md = (Array.isArray(x.medidas) ? x.medidas : []).slice(0, 300).map(m => m && { a: pt(m.a), b: pt(m.b) }).filter(m => m && m.a && m.b); if (md.length) base.medidas = md;
     return base;
   }
   const FUNCOES = { estrutura: 'Estrutura (leva ligações)', movel: 'Prateleira móvel', porta: 'Porta', frente: 'Frente fixa ou de gaveta', gaveta: 'Caixa de gaveta', costas: 'Costas ou fundo fino' };
@@ -104,7 +107,7 @@
               prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); prova(s, meu[a].max, tl * 0.2);
               if (M.tam(q, a) >= meu[a].tam) prova(meio(q), (meu[a].min + meu[a].max) / 2, tl * 0.35);
             }
-           
+            for (const m of marcasMundo(antesArrasto)) if (!quais.has(m.p) && Math.abs(m.b['xyz'.indexOf(a)] - m.a['xyz'.indexOf(a)]) > 0.5) { const f = m.b['xyz'.indexOf(a)]; prova(f, meu[a].min, 0); prova(f, meu[a].max, 0); prova(f, (meu[a].min + meu[a].max) / 2, tl * 0.3); } // as marcas da fita também agarram
             if (a === 'y') prova(0, meu.y.min, 0);
             x = certo;
           }
@@ -115,6 +118,7 @@
         mostraCena(true);
       },
       aoTracar: t => traca(t),
+      aoFita: (q, x) => tocaFita(q, x),
       aoRodar: (eixo, graus, fim, cancela) => {
         antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
         const ja = M.inclinado(p) ? p.ang.g : 0; let alvo = ja + graus;
@@ -138,7 +142,44 @@
   }
   function escolheMuitos(ids) { marca = null; juntos = new Set(ids); if (!juntos.has(sel)) sel = (proj.pecas.find(p => juntos.has(p.id) && !p.oculta) || {}).id || null; if (!sel) juntos = null; else diz(juntos.size + ' painéis escolhidos. Arraste um, ou use as setas, e vão todos.'); redesenha(); }
   function quaisSao(l) { const p = l.find(q => q.id === sel); return !p ? new Set() : juntos && juntos.has(sel) ? juntos : new Set([sel]); }
+  /* ---------- fita métrica ---------- */
+  let fita = null; // { a, b, i }: pontas em milímetros, com o painel a que pertencem; i = marca guardada em que se pegou
+  const mundo = (q, l) => { if (q.p === null) return [...q.d]; const p = l.find(z => z.id === q.p); return p && !p.oculta ? [M.arred(M.min(p, 'x') + q.d[0]), M.arred(M.min(p, 'y') + q.d[1]), M.arred(M.min(p, 'z') + q.d[2])] : null; };
+  const preso = q => { const p = proj.pecas.find(z => z.id === q.p); return p ? { p: p.id, d: [q.v[0] - M.min(p, 'x'), q.v[1] - M.min(p, 'y'), q.v[2] - M.min(p, 'z')].map(M.arred) } : { p: null, d: [...q.v] }; };
+  const marcasMundo = l => (proj.medidas || []).map((m, i) => ({ a: mundo(m.a, l), b: mundo(m.b, l), p: m.b.p, i })).filter(m => m.a && m.b);
+  const distF = (a, b) => M.arred(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+  function medidasCena() {
+    const q = quaisSao(proj.pecas), s = sel && M.limites(proj.pecas.filter(p => q.has(p.id))), r = marcasMundo(proj.pecas).filter(m => !fita || fita.i !== m.i).map(m => ({ ...m, t: M.mostra(distF(m.a, m.b)), certo: !!s && !q.has(m.p) && ['x', 'y', 'z'].some((a, k) => Math.abs(m.b[k] - m.a[k]) > 0.5 && (Math.abs(s[a].min - m.b[k]) < 0.15 || Math.abs(s[a].max - m.b[k]) < 0.15)) }));
+    if (fita && fita.a) r.push({ viva: true, a: fita.a.v, b: fita.b ? fita.b.v : null, t: fita.b ? M.mostra(distF(fita.a.v, fita.b.v)) + ' mm' : '' }); return r;
+  }
+  function tocaFita(q, x) {
+    if (!fita) return;
+    if (q === 'pega') { const m = marcasMundo(proj.pecas).find(z => z.i === x), g = proj.medidas[x]; fita = { a: { v: m.a, p: g.a.p }, b: { v: m.b, p: g.b.p }, i: x }; }
+    else if (q === 'toque') {
+      if (!x) return diz('Toque num canto, numa aresta ou numa face de um painel.');
+      if (!fita.a || fita.b) fita = { a: x }; else if (distF(fita.a.v, x.v) < 0.1) return diz('É o mesmo ponto. Toque noutro sítio.'); else fita.b = x;
+    } else fita[q] = x;
+    mostraCena();
+  }
+  function abreFita(ver) {
+    if (ver && !proj.pecas.length) return diz('Ainda não há nada para medir.');
+    if (ver) { if (rolo) rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } }
+    fita = ver ? {} : null; document.body.classList.toggle('fita', !!ver); $('#bFita').setAttribute('aria-pressed', !!ver); if (ver) document.body.classList.remove('folha'); redesenha();
+  }
+  function fazFita(k) {
+    if (k === 'ft-fecha') return abreFita(false);
+    if (k === 'ft-limpa') { fita = {}; return mostraCena(); }
+    if (k === 'ft-marca') { if (distF(fita.a.v, fita.b.v) < 0.1) return diz('As duas pontas estão no mesmo ponto.'); const m = { a: preso(fita.a), b: preso(fita.b) }, i = fita.i; fita = {}; muda(() => { const l = [...(proj.medidas || [])]; if (i >= 0) l[i] = m; else l.push(m); proj.medidas = l; }); return diz('Marcado. Com o íman ligado, os painéis agarram nesta marca.'); }
+    if (k === 'ft-tira') { const i = fita.i; fita = {}; muda(() => { proj.medidas = proj.medidas.filter((_, j) => j !== i); }); return; }
+    if (k === 'ft-todas') { fita = {}; muda(() => { delete proj.medidas; }); return diz('Marcas apagadas. Pode anular com ↶.'); }
+    if (k === 'ft-exato') return abre(`<h2>Medida exata</h2><label class="c">Distância entre as pontas (mm)<input id="ftVal" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${M.mostra(distF(fita.a.v, fita.b.v))}"></label><p class="sub">A primeira ponta fica onde está. A segunda vai para esta distância, na mesma direção.</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-ftv="1">Aplicar</button></div>`);
+  }
+  function exatoFita() {
+    const v = M.leNumero($('#ftVal').value), d = Math.hypot(...fita.b.v.map((z, i) => z - fita.a.v[i])); if (!(v > 0 && v <= 20000)) return diz('Escreva uma distância em milímetros.');
+    fita.b = { p: fita.b.p, v: fita.b.v.map((z, i) => M.arred(fita.a.v[i] + (z - fita.a.v[i]) / d * v)) }; fecha(); mostraCena();
+  }
   function mostraCena(aMexer) {
+    if (fita && (sel || !proj.pecas.length)) { fita = null; document.body.classList.remove('fita'); $('#bFita').setAttribute('aria-pressed', false); }
     if (!cena) return; const p = peca(), tocam = new Set();
     // a mexer, só se verifica o que se mexe; marcas: os painéis com que ficou certo
     const q = quaisSao(proj.pecas), maus = new Set();
@@ -147,7 +188,7 @@
     if (marca && marca.sel !== sel) marca = null;
     const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
     if (!aMexer) poeRolo();
-    cena.mostra({ marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
+    cena.mostra({ fita: !!fita, medidas: medidasCena(), marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
     poePilula(); if (!aMexer) poeAcoes();
   }
   // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
@@ -155,12 +196,14 @@
   const ICO = {
     mais: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v8M8 12h8', ver: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', voltar: 'M15 5l-7 7 7 7', biblioteca: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500',
     ver3d: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500',
+    fita: 'M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', 'ft-marca': 'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11M12 8v4M10 10h4', 'ft-exato': 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4', 'ft-limpa': 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', 'ft-tira': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'ft-todas': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'ft-fecha': 'M6 6l12 12M18 6L6 18',
     desenhar: 'M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3', painel: 'M4 4h11v16H4zM19.500 9v6M16.500 12h6', varios: 'M4 4h7v7H4zM13 13h7v7h-7zM15 7.500l2 2 4-4M3 17l2 2 4-4', todos: 'M3 3h3M10 3h4M18 3h3v3M21 10v4M21 18v3h-3M14 21h-4M6 21H3v-3M3 14v-4M3 6V3M8 8h8v8H8z',
     dentro: 'M4 3h16v18H4zM12 3v18M4 9h8M4 15h8', separar: 'M9 5H4v14h5M15 5h5v14h-5M12 8v8', pecas: 'M8 6h13M8 12h13M8 18h13M3.500 6h.01M3.500 12h.01M3.500 18h.01', corte: 'M3 4h18v16H3zM11 4v16M11 13h10', furos: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M8.500 15.500h.01M15.500 15.500h.01', custos: 'M17 6.500A7 7 0 1 0 17 17.500M3.500 10.500h9M3.500 13.500h9',
     medidas: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4', apagar: 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7', duplicar: 'M8 8h12v12H8zM16 8V4H4v12h4', rodar: 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', direito: 'M4 20h16M12 16V4M8 8l4-4 4 4', placa: 'M4 4h14v5H4zM18 6.500h3V12h-9v3M10.500 15h3v6h-3z', unidos: 'M4 4h7v16H4zM11 12h9v8h-9z', movel: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500', largar: 'M6 6l12 12M18 6L6 18'
   };
   function poeAcoes() {
     const a = $('#acoes'), p = peca();
+    if (fita) { const bt = (k, t, c) => `<button data-ac="${k}"${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`, n = marcasMundo(proj.pecas).length; a.classList.add('calmo'); a.dataset.com = 'fita'; a.innerHTML = (fita.b ? bt('ft-marca', 'Marcar', 'cheio') + bt('ft-exato', 'Medida exata') : '') + (fita.i >= 0 ? bt('ft-tira', 'Apagar marca', 'mau') : fita.a ? bt('ft-limpa', 'Medir outra') : '') + (n && !fita.a ? bt('ft-todas', 'Apagar marcas', 'mau') : '') + bt('ft-fecha', 'Fechar fita'); return; }
     // sem nada escolhido só há três botões; cada um abre as suas ferramentas
     a.classList.toggle('calmo', !p && !varios);
     const n = quaisSao(proj.pecas).size, mods = new Set(proj.pecas.map(q => q.modulo || 1)).size, ha = proj.pecas.length > 0;
@@ -170,7 +213,7 @@
     a.innerHTML = p
       ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
-      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) : '')
+      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') : '')
       : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
       : menu === 'ver' ? b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) + b('todos', 'Escolher todos') + b('voltar', 'Voltar')
       : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('pecas', 'Planos') + b('ver', 'Ver') : '');
@@ -199,13 +242,15 @@
     }
   };
   function poePilula() {
+    if (fita) { const e = $('#pilula'); e.hidden = false; if (!fita.a) e.textContent = 'Fita: toque no primeiro ponto'; else if (!fita.b) e.textContent = 'Agora toque no segundo ponto'; else { const d = fita.b.v.map((v, i) => M.arred(Math.abs(v - fita.a.v[i]))), c = d.filter(v => v > 0.5); e.textContent = M.mostra(distF(fita.a.v, fita.b.v)) + ' mm' + (c.length > 1 ? ' · ' + ['larg.', 'alt.', 'prof.'].map((t, i) => d[i] > 0.5 ? t + ' ' + M.mostra(d[i]) : '').filter(Boolean).join(', ') : ''); } return; }
     const l = $('#pilula'), p = peca(), n = quaisSao(proj.pecas).size, m = p && mat(p.mat); q = quaisSao(proj.pecas), t = M.limites(proj.pecas.filter(z => p ? q.has(z.id) : !z.oculta)); l.hidden = !t; if (!t) return;
     const total = M.mostra(t.x.tam) + ' × ' + M.mostra(t.y.tam) + ' × ' + M.mostra(t.z.tam) + ' mm';
     l.textContent = !p ? total : n > 1 ? n + ' painéis · ' + total : M.mostra(p.e) + ' mm ' + (m ? m.nome + ' ' : '') + M.mostra(p.c) + ' × ' + M.mostra(p.l) + ' mm' + (M.inclinado(p) ? ' · ' + M.mostra(p.ang.g) + '°' : '');
   }
-  $('#pilula').onclick = () => document.body.classList.contains('folha') && aba === 'painel' ? fechaFolha() : abreFolha('painel');
+  $('#bFita').onclick = () => abreFita(!fita);
+  $('#pilula').onclick = () => fita ? (fita.b && fazFita('ft-exato')) : document.body.classList.contains('folha') && aba === 'painel' ? fechaFolha() : abreFolha('painel');
   $('#acoes').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ac; if (k === 'ver3d') return fechaDesenho();
+    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ac; if (k.startsWith('ft-')) return fazFita(k); if (k === 'fita') return abreFita(true); if (k === 'ver3d') return fechaDesenho();
     if (des && (k === 'varios' || k === 'todos' || k === 'unidos') && des.ferr !== 'escolher') { des.ferr = 'escolher'; barraDesenho(); } // para os toques escolherem em vez de desenharem
     if (k === 'mais' || k === 'ver') { menu = k; return poeAcoes(); }
     if (k === 'voltar') { menu = null; varios = false; return mostraCena(); }
@@ -285,7 +330,7 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.d === 'sair') fechaDesenho(); else if (d.d === 'centrar') cena.enquadra(); 
     else if (d.dv) { if (des.oque !== 'painel') { des.oque = 'painel'; des.mat = emCru(16); } des.vista = d.dv; barraDesenho(); mostraCena(); cena.desenhar(d.dv); }
-    else if (d.df) { des.ferr = d.df; barraDesenho(); mostraCena(); }
+    else if (d.df) { if (fita) abreFita(false); des.ferr = d.df; barraDesenho(); mostraCena(); }
   };
   $('#desop').addEventListener('change', e => {
     const t = e.target;
@@ -469,7 +514,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.3 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.4 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -555,6 +600,7 @@
     else if (d.abre) { sel = null; juntos = null; varios = false; guarda.atual = d.abre; proj = guarda.projetos[d.abre]; passado = []; futuro = []; sel = null; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
     else if (d.pj === 'novo') abreNovo();
     else if (d.nv) criaNovo(d.nv);
+    else if (d.ftv) exatoFita();
     else if (d.gd) guardaNome(d.gd);
     else if (d.pj === 'apaga') { const nm = proj.nome; if (N) N.apaga(guarda.atual); delete guarda.projetos[guarda.atual]; semMovel(); diz(`«${nm}» apagado.`); }
     else if (d.pj === 'abreF') $('#fich').click();
@@ -611,7 +657,7 @@
     ['guardar', 'Guardar', 'M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7', 1], ['como', 'Guardar como…', 'M4 4h13l3 3v13H4zM12 10v7M8.500 13.500h7', 1], ['nome', 'Mudar o nome…', 'M4 20l1-4L16 5l3 3L8 19z', 1], 0,
     ['imprimir', 'Imprimir à escala…', 'M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z', 2], ['g-exportar', 'Exportar', 'M12 15V3M7.500 7.500L12 3l4.500 4.500M4 14v7h16v-7', 2, [['pdf', 'Caderno de fabrico (PDF)'], ['csv', 'Lista de corte (Excel)'], ['dxf', 'Desenhos para CNC (DXF)'], ['json', 'Ficheiro deste móvel']]],
     ['g-copias', 'Cópias de segurança', 'M4 8h12v12H4zM8 8V4h12v12h-4', 0, [['tudo', 'Guardar cópia de tudo'], ['repor', 'Repor uma cópia']]], 0,
-    ['calc', 'Calculadora', 'M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01'], 0,
+    ['fita', 'Fita métrica', 'M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', 2], ['calc', 'Calculadora', 'M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01'], 0,
     ['apagar', 'Apagar móvel…', 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 1], ...(N && N.sai ? [['sair', 'Sair da aplicação', 'M10 4H4v16h6M9 12h12M16.500 7.500L21 12l-4.500 4.500']] : [])];
   let grupoM = null; const elMenu = $('#menuF');
   function poeMenu(ver) {
@@ -622,7 +668,7 @@
   }
   function fazMenu(k) {
     if (k.startsWith('g-')) { grupoM = grupoM === k ? null : k; return poeMenu(true); }
-    poeMenu(false); if (k === 'calc') return poeCalc(true); if (k !== 'repor') fechaDesenho();
+    poeMenu(false); if (k === 'calc') return poeCalc(true); if (k === 'fita') return abreFita(true); if (k !== 'repor') fechaDesenho();
     if (k === 'novo') abreNovo(); else if (k === 'abrir') abreAbrir();
     else if (k === 'fechar') { grava(); semMovel(); }
     else if (k === 'guardar') { if (/^(projeto novo|móvel \d+)$/i.test(proj.nome)) return abreNome('este'); grava(); diz(podeGuardar ? `«${proj.nome}» guardado.` : 'Não consegui guardar.'); }
@@ -682,7 +728,7 @@
     fecha(); diz(podeGuardar ? `Guardado como «${v}».` : 'Não consegui guardar.');
   }
   dlg.addEventListener('input', e => { if (e.target.id === 'nomeF') nomeF = e.target.value; });
-  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'ftVal') { e.preventDefault(); exatoFita(); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
   $('#bProj').onclick = abreAbrir;
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x && x.projetos && typeof x.projetos === 'object') return repoeTudo(x); const p = limpa(x); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
@@ -703,7 +749,7 @@
   }
   // botão «voltar» do Android: fecha o que estiver aberto; devolve false quando já não há nada para fechar
   function voltar() {
-    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (!elC.hidden) poeCalc(false); else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
+    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (!elC.hidden) poeCalc(false); else if (fita) { if (fita.a) { fita = {}; mostraCena(); } else abreFita(false); } else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
     else if (sel || menu || varios) { sel = null; juntos = null; menu = null; varios = false; marca = null; redesenha(); } else if (des) fechaDesenho(); else return false;
     return true;
   }
@@ -745,5 +791,5 @@
   }
   redesenha(); if (cena) cena.vista('3D');
   if (!N && !window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar, contaC };
+  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar, contaC, get fita() { return fita; } };
 }
