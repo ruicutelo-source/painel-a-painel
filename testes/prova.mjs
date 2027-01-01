@@ -30,13 +30,16 @@ try {
   await M('nome'); await dorme(1); foto('2b-guardar'); await J(`(()=>{document.querySelector('#gNome').value='Móvel do João "çã" 100%';document.querySelector('[data-gd=este]').click()})()`); await dorme(1); diz(/Guardado como/.test(await J(`document.querySelector('#aviso').textContent`)), 'guardar com nome');
   // calculadora
   await clica('#bCalc'); await J(`[...'2000−16×3='].forEach(c=>[...document.querySelectorAll('.cT button')].find(b=>b.textContent===c).click())`); diz(await J(`document.querySelector('#cVisor').textContent`) === '1952', 'calculadora'); await dorme(1); foto('2c-calculadora'); sh('input keyevent 4'); await dorme(1); diz(await J(`document.querySelector('#calc').hidden`), 'botão voltar fecha a calculadora');
+  // fita métrica: toques verdadeiros em dois cantos
+  { await clica('#fFolha'); await dorme(1); await clica('#bFita'); const r = await J('devicePixelRatio'), topo = await J('(screen.height-innerHeight)>0?1:0'); const toca = async (x, y, z) => { const q = await J(`__app.cena.noEcra(${x},${y},${z})`); await J(`(()=>{const c=document.querySelector('#cena canvas'),o={clientX:${q.x},clientY:${q.y},pointerId:5,pointerType:'touch',bubbles:true,button:0,buttons:1};c.dispatchEvent(new PointerEvent('pointerdown',o));c.dispatchEvent(new PointerEvent('pointerup',{...o,buttons:0}))})()`); await dorme(.5); };
+    await toca(1500, 0, 400); await toca(1500, 850, 400); const t = await J(`document.querySelector('#pilula').textContent`); diz(/^\d+.* mm/.test(t), 'fita métrica mede', t); foto('2d-fita'); await clica('[data-ac=ft-marca]'); await dorme(1); diz(await J('__app.proj.medidas.length') === 1, 'marca guardada'); await clica('[data-ac=ft-fecha]'); }
   // voltar do Android
   await clica('[data-ac=pecas]'); await dorme(1); sh('input keyevent 4'); await dorme(1); diz(await J(`!document.body.classList.contains('folha')`), 'botão voltar fecha a folha');
   // cópia automática ao sair
   sh('input keyevent 3'); await dorme(4); const lista = sh('ls "/sdcard/Documents/Painel a Painel/"').trim(); diz(/Copia de tudo .*json/.test(lista), 'cópia automática em Documentos', lista);
   const c1 = sh('cat "/sdcard/Documents/Painel a Painel/"*.json'), cj = JSON.parse(c1); diz(Object.values(cj.projetos).some(p => p.nome === 'Móvel do João "çã" 100%') && Object.keys(cj.projetos).length === 2, 'a cópia tem os 2 projetos');
   // fechar à força e voltar a abrir
-  sh(`am force-stop ${PK}`); await dorme(1); await abre(); diz(await J('__app.proj.nome') === 'Móvel do João "çã" 100%' && await J('__app.proj.pecas.length') === pc && await J('Object.keys(__app.guarda.projetos).length') === 2, 'depois de fechar à força está tudo'); foto('3-reaberto');
+  sh(`am force-stop ${PK}`); await dorme(1); await abre(); diz(await J('(__app.proj.medidas||[]).length') === 1, 'a marca continua lá'); diz(await J('__app.proj.nome') === 'Móvel do João "çã" 100%' && await J('__app.proj.pecas.length') === pc && await J('Object.keys(__app.guarda.projetos).length') === 2, 'depois de fechar à força está tudo'); foto('3-reaberto');
   // limpar o Chrome
   let limpou = ''; try { limpou = sh('pm clear com.android.chrome').trim(); } catch { limpou = 'sem Chrome no emulador'; } sh(`am force-stop ${PK}`); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 2, 'limpar o Chrome não apaga nada', limpou);
   // exportar

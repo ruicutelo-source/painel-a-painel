@@ -39,7 +39,7 @@ p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
 #cena canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #vistas{display:flex;gap:6px;flex-wrap:wrap;position:absolute;left:8px;z-index:3}
 #baixo{position:absolute;left:8px;right:8px;bottom:80px;display:flex;gap:8px;align-items:center;z-index:3;pointer-events:none}#baixo>*{pointer-events:auto}
-#cena #bIman{width:46px;padding:0;display:grid;place-items:center;flex:none}#bIman svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+#cena #bIman,#cena #bFita{width:46px;padding:0;display:grid;place-items:center;flex:none}#bFita svg,#bIman svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
 #cena #pilula{color:#1769a8;font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lsep{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:15px}#lsep input{width:min(200px,28vw);min-height:30px;padding:0;accent-color:var(--ac)}
 #vistas{top:8px}
@@ -76,7 +76,7 @@ body.desenho #vistas,body.desenho #baixo{display:none}
 #abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
 #painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
 @media(max-width:760px),(orientation:portrait){body.folha #corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 46%}#lado{border-left:0;border-top:1px solid var(--lin)}}
-@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 8px;font-size:14.5px;flex:none}#bMenu span,#topo #bCalc{display:none}#topo .ic{width:38px}#topo #bProj{padding:0 2px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
+@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 8px;font-size:14.5px;flex:none}#bMenu span,#topo #bCalc{display:none}#acoes.calmo{gap:2px}#acoes.calmo button{min-width:78px}#topo .ic{width:38px}#topo #bProj{padding:0 2px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
 .fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
 .med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
 .med button{padding:0;font-size:20px}.med input{text-align:center;font-weight:600;font-size:18px}
@@ -110,6 +110,7 @@ dialog::backdrop{background:#0008}
 #tapa{position:fixed;inset:0;z-index:19;background:#0003}
 #menuF{position:fixed;left:8px;top:60px;z-index:20;width:min(330px,calc(100vw - 16px));max-height:calc(100dvh - 70px);overflow-y:auto;background:var(--bg);border:1px solid var(--lin);border-radius:12px;box-shadow:0 8px 28px #0005;padding:6px}
 #menuF button{width:100%;display:flex;align-items:center;gap:13px;min-height:48px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:start;font-size:16px}#menuF button:active{background:var(--campo)}#menuF button b{margin-left:auto;font-size:22px;font-weight:400;transition:transform .15s}#menuF [aria-expanded=true]{background:var(--campo);font-weight:700}#menuF [aria-expanded=true] b{transform:rotate(90deg)}#menuF .sb{padding-left:47px;min-height:44px;font-size:15px}#menuF .mau{color:var(--mau)}#menuF hr{border:0;border-top:1px solid var(--lin);margin:5px 8px}#menuF p{margin:6px 12px 4px}
+body.fita.desenho #baixo{display:flex}body.fita.desenho #desop{display:none}body.fita #bIman{display:none!important}
 body.rolando #aviso{bottom:auto;top:130px}
 </style>
 <header id="topo">
@@ -130,6 +131,7 @@ body.rolando #aviso{bottom:auto;top:130px}
     <div id="vistas"></div>
     <div id="baixo">
       <button id="bIman" aria-pressed="true" aria-label="Íman" title="Íman"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4.500v8a2.500 2.500 0 0 1-5 0V4zM5 8.500h4.500M14.500 8.500H19"/></svg></button>
+      <button id="bFita" aria-pressed="false" aria-label="Fita métrica" title="Fita métrica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"/></svg></button>
       <button id="pilula" title="Abrir as medidas" hidden></button>
       <label id="lsep" hidden>Separar <input type="range" id="sep" min="0" max="100" value="0"></label>
     </div>

@@ -1,7 +1,7 @@
 /* Desenho em 3D e toque. Trabalha em metros; os painéis vêm em mm. */
 (function () {
   const M = window.Motor, K = 0.001;
-  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoRodar }) {
+  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoFita, aoRodar }) {
     let rend;
     try { rend = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
     casa.prepend(rend.domElement);
@@ -29,6 +29,7 @@
       const uv = g.attributes.uv, F = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
       for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) { const [a, b] = F[f], u = uv.getX(i) * t[a], v = uv.getY(i) * t[b]; if (a === eixo) uv.setXY(i, v / 0.5, u / 1.4); else uv.setXY(i, u / 0.5, v / 1.4); }
     }
+    let tamSol = 0;
     const SEL = '#3b9be0', SELS = '#7fbdeb';
     folha.visible = false; cena.add(folha); // quadrícula de 100 mm
     const grupo = new THREE.Group(); cena.add(grupo);
@@ -50,7 +51,7 @@
       }
       cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5)); cena.fog.near = dist * 1.3; cena.fog.far = dist * 3.6 + 4;
       chao.visible = !plana && Math.sin(elev) > 0.02 && !est.semChao;
-      rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poePegas(w, h);
+      rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poeFita(); poePegas(w, h);
     }
     function poeCotas(w, h) {
       const lim = M.limites(est.pecas.filter(p => !p.oculta)), v = new THREE.Vector3();
@@ -121,6 +122,53 @@
       letreiro.textContent = [diz('encostado', 'Encostado: '), diz('chao', 'Assente no '), diz('alinhado', 'Alinhado: '), diz('centrado', 'Centrado com: ')].filter(Boolean).join(' · ');
       letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 28 : 62) + 'px';
     }
+    /* fita métrica: desenho das medidas e escolha das pontas */
+    const noPx = v => { const o = new THREE.Vector3(v[0] * K, v[1] * K, v[2] * K).project(cam); return { x: (o.x + 1) / 2 * casa.clientWidth, y: (1 - o.y) / 2 * casa.clientHeight, z: o.z }; };
+    function poeFita() {
+      if (est.sep) return; const no = (t, at) => { const l = document.createElementNS(NS, t); for (const k in at) l.setAttribute(k, at[k]); linhas.append(l); return l; };
+      for (const m of est.medidas || []) {
+        const a = noPx(m.a), b = m.b && noPx(m.b); if (a.z > 1 || (b && b.z > 1)) continue; const cor = m.certo ? '#3fd98f' : '#ffd21f';
+        if (b) {
+          for (const [c, g] of [['#1a1a1a', m.viva ? 8 : 6], [cor, m.viva ? 5 : 3.5]]) no('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: c, 'stroke-width': g, 'stroke-linecap': 'round' });
+          // traços nas pontas, como numa cota
+          const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / n * 9, ny = (b.x - a.x) / n * 9; for (const p of [a, b]) for (const [c, g] of [['#1a1a1a', 6], [cor, 3]]) no('line', { x1: p.x - nx, y1: p.y - ny, x2: p.x + nx, y2: p.y + ny, stroke: c, 'stroke-width': g, 'stroke-linecap': 'round' });
+        }
+        if (m.viva) for (const p of b ? [a, b] : [a]) no('circle', { cx: p.x, cy: p.y, r: 8, fill: cor, stroke: '#1a1a1a', 'stroke-width': 2.5 });
+        if (b) { const s = m.viva ? 17 : 14, L = m.t.length * s * 0.58 + 12, x = Math.max(L / 2 + 2, Math.min(casa.clientWidth - L / 2 - 2, (a.x + b.x) / 2)), y = (a.y + b.y) / 2; no('rect', { x: x - L / 2, y: y - s * 0.75, width: L, height: s * 1.5, rx: 5, fill: cor, stroke: '#1a1a1a', 'stroke-width': 1.5 }); no('text', { x, y: y + s * 0.36, 'font-size': s, 'font-weight': 700, 'text-anchor': 'middle', fill: '#1a1a1a' }).textContent = m.t; }
+      }
+    }
+    const cantosDe = p => { const c = M.centro(p), r = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const l of [-1, 1]) { const v = [c.x, c.y, c.z]; [['x', i], ['y', j], ['z', l]].forEach(([a, s]) => { const d = M.dirDe(p, a), t = s * M.tam(p, a) / 2; v[0] += d.x * t; v[1] += d.y * t; v[2] += d.z * t; }); r.push(v); } return r; };
+    const ARESTAS = []; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) ARESTAS.push([a, a | b]);
+    // ponto debaixo do dedo: primeiro cantos e meios, depois arestas, por fim a face. «de» é a outra ponta, para medir a direito
+    function agarra(e, de) {
+      const q = rend.domElement.getBoundingClientRect(), px = e.clientX - q.left, py = e.clientY - q.top, h = alvos(e)[0], I = { x: 0, y: 1, z: 2 }, olho = new THREE.Raycaster();
+      const avista = v => { if (plana) return true; const w = new THREE.Vector3(v[0] * K, v[1] * K, v[2] * K), d = w.clone().sub(cam.position), t = d.length(); olho.set(cam.position, d.normalize()); const o = olho.intersectObjects(malhas).find(z => !z.object.userData.passa); return !o || o.distance > t - 0.004; };
+      const ps = est.pecas.filter(p => !p.oculta && !(malhas.find(m => m.userData.id === p.id) || { userData: { passa: true } }).userData.passa), cs = ps.map(p => [p, cantosDe(p)]), l = [];
+      const poe = (v, p, max, peso, tipo) => { const o = noPx(v), d = Math.hypot(o.x - px, o.y - py); if (o.z <= 1 && d <= max) l.push({ v, p: p.id, d: d + peso, tipo }); };
+      // entre cantos muito juntos ganham os de fora do móvel e, na segunda ponta, os que ficam a direito com a primeira
+      const lim = M.limites(ps), fundoE = plana && M.EIXOS.find(a => a !== EIX[plana].h && a !== EIX[plana].v), bonus = v => { let b = 0, r = 0; M.EIXOS.forEach((a, k) => { if (a === fundoE) { r++; return; } if (Math.abs(v[k] - lim[a].min) < 0.15 || Math.abs(v[k] - lim[a].max) < 0.15) b -= 2.5; if (de && Math.abs(v[k] - de[k]) < 0.15) r++; }); return b - (de && r === 2 ? 12 : 0); };
+      for (const [p, c] of cs) { for (const v of c) poe(v, p, 26, bonus(v), 'canto'); for (const [i, j] of ARESTAS) { const A = c[i], B = c[j]; if (Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) > 60) poe(A.map((z, k) => (z + B[k]) / 2), p, 14, 10, 'meio'); } }
+      let bom = l.sort((a, b) => a.d - b.d).find(o => avista(o.v));
+      if (!bom) {
+        const ar = [], V = v => new THREE.Vector3(v[0] * K, v[1] * K, v[2] * K);
+        for (const [p, c] of cs) for (const [i, j] of ARESTAS) {
+          const s = new THREE.Vector3(); raio.ray.distanceSqToSegment(V(c[i]), V(c[j]), undefined, s); let v = [s.x / K, s.y / K, s.z / K]; const o = noPx(v), d = Math.hypot(o.x - px, o.y - py); if (o.z > 1 || d > 15) continue;
+          const eixo = [0, 1, 2].filter(k => Math.abs(c[i][k] - c[j][k]) > 0.05); if (eixo.length === 1) { const k = eixo[0]; v = [...c[i]]; v[k] = Math.round([s.x, s.y, s.z][k] / K); if (de && Math.abs(de[k] - v[k]) < 12 * mmPx() && de[k] >= Math.min(c[i][k], c[j][k]) && de[k] <= Math.max(c[i][k], c[j][k])) v[k] = de[k]; }
+          ar.push({ v, p: p.id, d, tipo: 'aresta' });
+        }
+        bom = ar.sort((a, b) => a.d - b.d).find(o => avista(o.v));
+      }
+      if (!bom && (h || plana)) {
+        const o = plana ? ponto(e) : { x: h.point.x / K, y: h.point.y / K, z: h.point.z / K }, v = [o.x, o.y, o.z]; let ids = h ? h.object.userData.id : null;
+        if (plana) { const E = EIX[plana], f = M.EIXOS.find(a => a !== E.h && a !== E.v), pc = ids && ps.find(p => p.id === ids); v[I[f]] = pc ? M.max(pc, f) : 0; }
+        const pc = ids && ps.find(p => p.id === ids), face = !plana && pc && !M.inclinado(pc) ? M.EIXOS.find(a => Math.abs(M.min(pc, a) - o[a]) < 0.3 || Math.abs(M.max(pc, a) - o[a]) < 0.3) : null;
+        M.EIXOS.forEach(a => { const k = I[a]; if (a === face) { v[k] = Math.abs(M.min(pc, a) - o[a]) < 0.3 ? M.min(pc, a) : M.max(pc, a); return; } if (pc && M.inclinado(pc)) return; v[k] = Math.round(v[k]); if (de && Math.abs(de[k] - v[k]) < 12 * mmPx()) v[k] = de[k]; });
+        bom = { v, p: ids, tipo: 'face' };
+      }
+      if (!bom) return null; const v = bom.v.map(z => M.arred(z));
+      if (plana && de) { const E = EIX[plana], f = M.EIXOS.find(a => a !== E.h && a !== E.v); v[I[f]] = de[I[f]]; } // no 2D mede-se só no plano da folha
+      return { v, p: bom.p, tipo: bom.tipo };
+    }
     // botão para rodar, em torno do eixo que aponta para quem olha
     const gira = document.createElement('div'); gira.className = 'gira'; gira.hidden = true; gira.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 15.500a8.700 8.700 0 0 1 17 0M1 10.800l2.500 5 5-2.300M23 10.800l-2.500 5-5-2.300"/></svg>'; casa.append(gira);
     { let g = null, ult = 0;
@@ -179,8 +227,8 @@
         if (M.inclinado(p)) m.rotation[p.ang.eixo] = p.ang.g * Math.PI / 180;
         m.castShadow = !clara && !plana; m.receiveShadow = !plana; m.userData.id = p.id; m.userData.passa = clara || p.id === '_traco'; if (plana && sel) m.renderOrder = 2; grupo.add(m); malhas.push(m);
       }
-      { const a = Math.max(lim.x.tam || 1, lim.y.tam || 1, lim.z.tam || 1) * K, c = sol.shadow.camera; sol.target.position.set(meio.x * K, meio.y * K, meio.z * K); sol.position.copy(sol.target.position).add(new THREE.Vector3(1.25, 1.5, 0.55).multiplyScalar(a * 1.6)); c.left = c.bottom = -a * 1.5; c.right = c.top = a * 1.5; c.near = 0.01; c.far = a * 7; c.updateProjectionMatrix(); }
-      desenha(); requestAnimationFrame(() => requestAnimationFrame(desenha)); // segunda passagem: em alguns aparelhos a sombra chega com um quadro de atraso
+      { const a = Math.max(lim.x.tam || 1, lim.y.tam || 1, lim.z.tam || 1) * K, c = sol.shadow.camera; sol.target.position.set(meio.x * K, meio.y * K, meio.z * K); sol.position.copy(sol.target.position).add(new THREE.Vector3(1.25, 1.5, 0.55).multiplyScalar(a * 1.6)); c.left = c.bottom = -a * 1.5; c.right = c.top = a * 1.5; c.near = 0.01; c.far = a * 7; c.updateProjectionMatrix(); if (Math.abs(a - tamSol) > tamSol * 0.1) { tamSol = a; if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } } /* outro móvel: sombra feita de novo */ }
+      desenha();
     }
     function enquadra() {
       const lim = M.limites(est.pecas) || { x: { min: 0, max: 800, tam: 800 }, y: { min: 0, max: 800, tam: 800 }, z: { min: 0, max: 400, tam: 400 } };
@@ -202,6 +250,7 @@
 
     /* toque: um dedo roda, dois aproximam e deslocam */
     let espera = 0, demorou = false, toque0 = { x: 0, y: 0 }, longe = 0; // dedo parado em cima de um painel: junta-o à escolha
+    let pontaF = null; // ponta da fita que está a ser arrastada
     const dedos = new Map(), raio = new THREE.Raycaster(); let virado = 1, andou = 0, ini = null, arr = null, ultimo = null;
     const alvos = e => {
       const r = rend.domElement.getBoundingClientRect();
@@ -224,6 +273,11 @@
       if (pegado) { dedos.delete(e.pointerId); return; }
       if (dedos.size > 1 && arr) { aoLargar(false); arr = null; }
       if (dedos.size > 1 && traco) { traco = null; andou = 99; aoTracar(null); }
+      if (est.fita) { // com a fita na mão, os toques medem; arrastar no vazio roda a vista
+        clearTimeout(espera); demorou = false; const r = c.getBoundingClientRect(), m = (est.medidas || []).find(z => z.viva && z.b); pontaF = null;
+        if (dedos.size === 1 && m) { const d = z => { const o = noPx(z); return Math.hypot(o.x - (e.clientX - r.left), o.y - (e.clientY - r.top)); }, da = d(m.a), db = d(m.b); if (Math.min(da, db) < 26) pontaF = da < db ? 'a' : 'b'; }
+        ini = dedos.size === 2 ? dois() : null; return;
+      }
       if (dedos.size === 1 && plana && est.ferr) traco = ponto(e);
       else if (dedos.size === 1 && !est.sep) { // o painel escolhido (ou os unidos a ele) agarra-se diretamente
         const pt = plana && ponto(e), h = plana ? (planos(e).some(q => q.id === est.sel || (est.varios && est.varios.has(q.id))) ? { point: new THREE.Vector3(pt.x * K, pt.y * K, pt.z * K) } : null) : (q => q && (q.object.userData.id === est.sel || (est.varios && est.varios.has(q.object.userData.id))) ? q : null)(alvos(e)[0]);
@@ -242,6 +296,7 @@
     c.addEventListener('pointermove', e => {
       const d = dedos.get(e.pointerId); if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy); longe = dedos.size > 1 ? 99 : Math.max(longe, Math.hypot(e.clientX - toque0.x, e.clientY - toque0.y)); d.x = e.clientX; d.y = e.clientY;
+      if (pontaF && dedos.size === 1) { if (longe > 6) { const m = est.medidas.find(z => z.viva), g = agarra(e, m[pontaF === 'a' ? 'b' : 'a']); if (g) aoFita(pontaF, g); } return; }
       if (traco) { if (longe > 12) aoTracar({ de: traco, ate: ponto(e), tol: 14 * mmPx(), toque: false, fim: false }); return; }
       if (arr) {
         alvos(e); const q = new THREE.Vector3();
@@ -254,6 +309,14 @@
     });
     const larga = (e, cancela) => {
       if (!dedos.delete(e.pointerId)) return; ini = null; clearTimeout(espera);
+      if (est.fita) {
+        const eraPonta = pontaF; pontaF = null; if (dedos.size || cancela || longe > 12 || (eraPonta && longe > 6)) return;
+        const r = c.getBoundingClientRect(), viva = (est.medidas || []).find(z => z.viva), meia = viva && !viva.b;
+        // tocar na etiqueta de uma marca volta a pegar nela
+        const k = meia ? -1 : (est.medidas || []).findIndex(m => { if (m.viva || !m.b) return false; const a = noPx(m.a), b = noPx(m.b); return Math.abs((a.x + b.x) / 2 - (e.clientX - r.left)) < 24 && Math.abs((a.y + b.y) / 2 - (e.clientY - r.top)) < 15; });
+        if (k >= 0) return aoFita('pega', est.medidas[k].i);
+        return aoFita('toque', agarra(e, meia ? viva.a : null));
+      }
       if (traco) {
         const de = traco, toque = longe <= 12, h = toque && !cancela ? planos(e) : [], t = h.find(q => q.topo && q.d <= 9 * mmPx()); traco = null;
         // com uma ferramenta de desenho ligada, um toque em cima de um painel escolhe-o
