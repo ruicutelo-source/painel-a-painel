@@ -51,9 +51,12 @@ try {
   const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências'); diz(/\(1\)\.dxf/.test(dl) && !/dxf \(/.test(dl), 'nomes repetidos mantêm a terminação');
   execSync(`adb pull "/sdcard/Download/Painel a Painel" saida/transferencias`);
   // apagar tudo o que há e repor a cópia
-  sh(`pm clear ${PK}`); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 1, 'app limpa');
+  sh(`pm clear ${PK}`); await dorme(5); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 1, 'app limpa');
   await J(`(()=>{const d=new DataTransfer();d.items.add(new File([${JSON.stringify(c1)}],'c.json'));const i=document.querySelector('#fich');i.files=d.files;i.dispatchEvent(new Event('change'))})()`); await dorme(2);
   diz(await J(`Object.values(__app.guarda.projetos).some(p=>p.nome.startsWith('Móvel do João')&&p.pecas.length===${pc})`), 'cópia reposta', await J(`document.querySelector('#aviso').textContent`)); foto('5-reposta');
+  // mover por números
+  { const e = await J(`(()=>{const p=__app.proj.pecas.find(q=>q.nome==='Prateleira 1')||__app.proj.pecas[1];const r=__app.cena.ecra(p.id);return [p.id,p.x,r.x,r.y]})()`); await J(`document.querySelector('[data-ac=todos]')&&0`); const z = await J('devicePixelRatio'), cx = await J("document.querySelector('#cena').getBoundingClientRect().top+screen.height*0"); sh(`input tap ${Math.round(e[2] * z)} ${Math.round(e[3] * z + 40)}`); await dorme(1);
+    const s0 = await J('__app.sel'); if (!s0) diz(false, 'tocar escolhe um painel', JSON.stringify(e)); else { const x0 = await J(`__app.proj.pecas.find(p=>p.id===__app.sel).x`); await clica('#mov'); await dorme(1); await J("document.querySelector('#mvVal').value='20'"); await clica('[data-mvd=x1]'); await dorme(1); diz(await J('__app.proj.pecas.find(p=>p.id===__app.sel).x') === x0 + 20, 'mover 20 mm por números', await J("document.querySelector('#mov').textContent")); foto('5a-mover'); await clica('#bDes'); await dorme(1); } }
   // projeto muito grande
   const g = await J(`(()=>{const p=JSON.parse(JSON.stringify(__app.proj));while(p.pecas.length<12000)p.pecas.push({...p.pecas[0],id:'x'+p.pecas.length});const s=JSON.stringify(p),ok=Nativo.guarda('grande','Grande',s);const v=JSON.parse(Nativo.le()).projetos.grande;Nativo.apaga('grande');Nativo.guarda(__app.guarda.atual,__app.proj.nome,JSON.stringify(__app.proj));return [ok,s.length,JSON.stringify(v)===s]})()`); diz(g[0] && g[2], 'projeto enorme grava e lê igual', g[1]);
   // fechar o móvel, sair e voltar a entrar
