@@ -554,7 +554,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.5 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.6 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
