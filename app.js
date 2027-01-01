@@ -20,7 +20,7 @@
     for (const k in x.precos || {}) base.precos[String(k).slice(0, 80)] = num(x.precos[k], 0);
     base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: p.abre === 'dir' ? 'dir' : 'esq' } : {}) }));
     // medidas marcadas com a fita: presas aos painéis, que aqui ganham números novos
-    const velhos = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]), troca = new Map(velhos.map((p, i) => [p.id, base.pecas[i].id])), pt = q => q && Array.isArray(q.d) && q.d.length === 3 && (q.p === null || troca.has(q.p)) ? { p: q.p === null ? null : troca.get(q.p), d: q.d.map(v => num(v, 0, -1e5, 1e5)) } : null;
+    const velhos = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]), troca = new Map(velhos.map((p, i) => [p.id, base.pecas[i].id])), pt = q => q && Array.isArray(q.d) && q.d.length === 3 && (q.p === null || troca.has(q.p)) ? { p: q.p === null ? null : troca.get(q.p), d: q.d.map(v => num(v, 0, -1e5, 1e5)), o: (Array.isArray(q.o) ? q.o : []).map(z => troca.get(z)).filter(Boolean).slice(0, 20) } : null;
     const md = (Array.isArray(x.medidas) ? x.medidas : []).slice(0, 300).map(m => m && { a: pt(m.a), b: pt(m.b) }).filter(m => m && m.a && m.b); if (md.length) base.medidas = md;
     return base;
   }
@@ -93,6 +93,7 @@
     cena = window.THREE && window.Cena($('#cena'), {
       aoEscolher: (id, demorado) => { if (escolhe(id, demorado) && id && aba !== 'pecas' && aba !== 'furos') aba = 'painel'; redesenha(); },
       aoMover: (v, tol) => {
+        if (!antesArrasto) reata(quaisSao(proj.pecas));
         const p0 = (antesArrasto || (antesArrasto = clona(proj.pecas))).find(q => q.id === sel); if (!p0) return;
         const quais = quaisSao(antesArrasto), outros = antesArrasto.filter(q => !quais.has(q.id) && !q.oculta), d = {};
         const meu = M.limites(antesArrasto.filter(q => quais.has(q.id))), tl = Math.max(6, Math.min(60, tol));
@@ -146,10 +147,21 @@
   let fita = null; // { a, b, i }: pontas em milímetros, com o painel a que pertencem; i = marca guardada em que se pegou
   const mundo = (q, l) => { if (q.p === null) return [...q.d]; const p = l.find(z => z.id === q.p); return p && !p.oculta ? [M.arred(M.min(p, 'x') + q.d[0]), M.arred(M.min(p, 'y') + q.d[1]), M.arred(M.min(p, 'z') + q.d[2])] : null; };
   const preso = q => { const p = proj.pecas.find(z => z.id === q.p); return p ? { p: p.id, d: [q.v[0] - M.min(p, 'x'), q.v[1] - M.min(p, 'y'), q.v[2] - M.min(p, 'z')].map(M.arred) } : { p: null, d: [...q.v] }; };
+  // outros painéis que também chegam a esta ponta, no sentido da medida: se for um deles a mover-se, a ponta vai com ele
+  const vizinhos = (q, k) => proj.pecas.filter(p => p.id !== q.p && !p.oculta && !M.inclinado(p) && M.EIXOS.every((a, i) => { const v = q.v[i], lo = M.min(p, a), hi = M.max(p, a); return i === k ? Math.abs(v - lo) < 0.15 || Math.abs(v - hi) < 0.15 : v > lo - (k < 0 ? 0.15 : 40) && v < hi + (k < 0 ? 0.15 : 40); })).map(p => p.id);
+  const eixoF = (a, b) => { const l = [0, 1, 2].filter(i => Math.abs(a[i] - b[i]) > 0.5); return l.length === 1 ? l[0] : -1; };
+  const prende2 = (a, b) => { const k = eixoF(a.v, b.v); return { a: { ...preso(a), o: vizinhos(a, k) }, b: { ...preso(b), o: vizinhos(b, k) } }; };
+  let medTemp = null; // última medida da fita, mesmo sem marcar: fica à vista até se voltar a pegar na fita
+  const temporaria = () => medTemp && medTemp.j === guarda.atual && !fita ? medTemp.m : null;
+  function reata(quais) {
+    const troca = m => { const r = {}; for (const e of ['a', 'b']) { const q = m[e], z = !quais.has(q.p) && (q.o || []).find(i => quais.has(i)), v = z && mundo(q, proj.pecas); r[e] = v ? { ...preso({ v, p: z }), o: [...q.o.filter(i => i !== z), ...(q.p ? [q.p] : [])] } : q; } return r; };
+    if (proj.medidas) proj.medidas = proj.medidas.map(troca); if (temporaria()) medTemp.m = troca(medTemp.m);
+  }
   const marcasMundo = l => (proj.medidas || []).map((m, i) => ({ a: mundo(m.a, l), b: mundo(m.b, l), p: m.b.p, i })).filter(m => m.a && m.b);
   const distF = (a, b) => M.arred(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
   function medidasCena() {
     const q = quaisSao(proj.pecas), s = sel && M.limites(proj.pecas.filter(p => q.has(p.id))), r = marcasMundo(proj.pecas).filter(m => !fita || fita.i !== m.i).map(m => ({ ...m, t: M.mostra(distF(m.a, m.b)), certo: !!s && !q.has(m.p) && ['x', 'y', 'z'].some((a, k) => Math.abs(m.b[k] - m.a[k]) > 0.5 && (Math.abs(s[a].min - m.b[k]) < 0.15 || Math.abs(s[a].max - m.b[k]) < 0.15)) }));
+    const tp = temporaria(), ta = tp && mundo(tp.a, proj.pecas), tb = tp && mundo(tp.b, proj.pecas); if (ta && tb) r.push({ a: ta, b: tb, i: -1, t: M.mostra(distF(ta, tb)) });
     if (fita && fita.a) r.push({ viva: true, a: fita.a.v, b: fita.b ? fita.b.v : null, t: fita.b ? M.mostra(distF(fita.a.v, fita.b.v)) + ' mm' : '' }); return r;
   }
   function tocaFita(q, x) {
@@ -163,13 +175,41 @@
   }
   function abreFita(ver) {
     if (ver && !proj.pecas.length) return diz('Ainda não há nada para medir.');
+    if (ver) medTemp = null; else largaFita();
     if (ver) { if (rolo) rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } }
     fita = ver ? {} : null; document.body.classList.toggle('fita', !!ver); $('#bFita').setAttribute('aria-pressed', !!ver); if (ver) document.body.classList.remove('folha'); redesenha();
   }
+  function largaFita() { if (fita && fita.a && fita.b && !(fita.i >= 0) && distF(fita.a.v, fita.b.v) > 0.1) medTemp = { j: guarda.atual, m: prende2(fita.a, fita.b) }; }
+  /* quanto se está a mover, e mover por números */
+  const SETAS = { x: ['←', '→', 'para a esquerda', 'para a direita'], y: ['↓', '↑', 'para baixo', 'para cima'], z: ['↗', '↙', 'para trás', 'para a frente'] };
+  function andou(base) { const p = peca(), v = base && p && base.find(q => q.id === p.id); return v && v.tipo === p.tipo && v.c === p.c && v.l === p.l && v.e === p.e ? M.EIXOS.map(a => M.arred(M.min(p, a) - M.min(v, a))) : [0, 0, 0]; }
+  function poeMov(base) {
+    const e = $('#mov'), p = peca(); e.hidden = !p || !!fita || rolo || (!!des && des.ferr !== 'escolher' && !marca); if (e.hidden) return;
+    const d = andou(base), t = M.EIXOS.map((a, i) => d[i] ? SETAS[a][d[i] > 0 ? 1 : 0] + ' ' + M.mostra(Math.abs(d[i])) : '').filter(Boolean).join('  ');
+    e.textContent = t ? t + ' mm' : antesArrasto ? '0 mm' : 'Mover… mm'; e.classList.toggle('anda', !!antesArrasto); e.style.top = (des ? $('#desb').offsetHeight + 14 : 60) + 'px';
+  }
+  let mv = null;
+  function abreMover() {
+    const q = quaisSao(proj.pecas), base = marca && marca.sel === sel ? marca.pecas : null, d = andou(base), k = d.findIndex(v => v); reata(q);
+    mv = { base: k >= 0 ? base : null, fitas: [] }; const so = q.size > 1 ? 'os ' + q.size + ' painéis' : 'o painel';
+    [...(proj.medidas || []), temporaria()].forEach(m => { if (!m) return; const a = mundo(m.a, proj.pecas), b = mundo(m.b, proj.pecas); if (!a || !b || q.has(m.a.p) === q.has(m.b.p)) return; const i = eixoF(a, b); if (i >= 0) mv.fitas.push({ i, v: distF(a, b), s: q.has(m.b.p) ? Math.sign(b[i] - a[i]) : Math.sign(a[i] - b[i]) }); });
+    abre(`<h2>Mover por números</h2>${mv.fitas.length ? `<h3 style="margin-top:4px">Acertar a medida da fita</h3>${mv.fitas.map((f, i) => `<div class="fila" style="align-items:end;margin-bottom:8px"><label class="c">Está em ${M.mostra(f.v)} mm. Passar para:<input id="mvF${i}" data-mvi="${i}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${M.mostra(f.v)}"></label><button class="p" data-mvf="${i}">Acertar</button></div>`).join('')}<h3>Ou andar um tanto</h3>` : ''}
+      <label class="c">Quantos mm<input id="mvVal" inputmode="decimal" autocomplete="off" value="${k >= 0 ? M.mostra(Math.abs(d[k])) : ''}" placeholder="por exemplo 20"></label>
+      <p class="sub">${mv.base ? 'Conta a partir de onde ' + (q.size > 1 ? 'estavam' : 'estava') + ' antes do último movimento.' : 'Escreva e toque na direção.'} Move ${so}.</p>
+      <div class="g2">${M.EIXOS.map((a, i) => [0, 1].map(s => `<button data-mvd="${a}${s}"${i === k && (d[i] > 0) === !!s ? ' class="p"' : ''}>${SETAS[a][s]} ${SETAS[a][s + 2]}</button>`).join('')).join('')}</div><button data-fecha style="margin-top:10px">Cancelar</button>`);
+  }
+  function moveNum(i, n, base) { // desloca o que está escolhido n milímetros no eixo i, a partir de agora ou de «base»
+    const q = quaisSao(proj.pecas), a = M.EIXOS[i], de = new Map((base || proj.pecas).map(p => [p.id, p])), l = M.limites([...de.values()].filter(p => q.has(p.id))); let m = n;
+    if (!l || Math.abs(n) > 20000) return diz('Verifique o valor.'); if (a === 'y' && l.y.min + n < 0) { m = -l.y.min; diz('Parou no chão: abaixo disso não dá.'); }
+    fecha(); muda(() => { proj.pecas.forEach(p => { const v = de.get(p.id); if (q.has(p.id) && v) { M.EIXOS.forEach(b => { p[b] = v[b]; }); p[a] = M.arred(v[a] + m); } }); });
+    if (base) { marca = { sel, pecas: base }; redesenha(); }
+  }
+  function acertaFita(i) { const f = mv.fitas[i], v = M.leNumero($('#mvF' + i).value); if (!(v >= 0 && v <= 20000)) return diz('Escreva uma medida em milímetros.'); moveNum(f.i, (v - f.v) * f.s); }
+  $('#mov').onclick = () => { if (!antesArrasto) abreMover(); };
   function fazFita(k) {
     if (k === 'ft-fecha') return abreFita(false);
     if (k === 'ft-limpa') { fita = {}; return mostraCena(); }
-    if (k === 'ft-marca') { if (distF(fita.a.v, fita.b.v) < 0.1) return diz('As duas pontas estão no mesmo ponto.'); const m = { a: preso(fita.a), b: preso(fita.b) }, i = fita.i; fita = {}; muda(() => { const l = [...(proj.medidas || [])]; if (i >= 0) l[i] = m; else l.push(m); proj.medidas = l; }); return diz('Marcado. Com o íman ligado, os painéis agarram nesta marca.'); }
+    if (k === 'ft-marca') { if (distF(fita.a.v, fita.b.v) < 0.1) return diz('As duas pontas estão no mesmo ponto.'); const m = prende2(fita.a, fita.b), i = fita.i; fita = {}; muda(() => { const l = [...(proj.medidas || [])]; if (i >= 0) l[i] = m; else l.push(m); proj.medidas = l; }); return diz('Marcado. Com o íman ligado, os painéis agarram nesta marca.'); }
     if (k === 'ft-tira') { const i = fita.i; fita = {}; muda(() => { proj.medidas = proj.medidas.filter((_, j) => j !== i); }); return; }
     if (k === 'ft-todas') { fita = {}; muda(() => { delete proj.medidas; }); return diz('Marcas apagadas. Pode anular com ↶.'); }
     if (k === 'ft-exato') return abre(`<h2>Medida exata</h2><label class="c">Distância entre as pontas (mm)<input id="ftVal" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${M.mostra(distF(fita.a.v, fita.b.v))}"></label><p class="sub">A primeira ponta fica onde está. A segunda vai para esta distância, na mesma direção.</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-ftv="1">Aplicar</button></div>`);
@@ -179,7 +219,7 @@
     fita.b = { p: fita.b.p, v: fita.b.v.map((z, i) => M.arred(fita.a.v[i] + (z - fita.a.v[i]) / d * v)) }; fecha(); mostraCena();
   }
   function mostraCena(aMexer) {
-    if (fita && (sel || !proj.pecas.length)) { fita = null; document.body.classList.remove('fita'); $('#bFita').setAttribute('aria-pressed', false); }
+    if (fita && (sel || !proj.pecas.length)) { largaFita(); fita = null; document.body.classList.remove('fita'); $('#bFita').setAttribute('aria-pressed', false); }
     if (!cena) return; const p = peca(), tocam = new Set();
     // a mexer, só se verifica o que se mexe; marcas: os painéis com que ficou certo
     const q = quaisSao(proj.pecas), maus = new Set();
@@ -187,7 +227,7 @@
     else M.sobrepostas(proj.pecas).flat().forEach(z => maus.add(z.id));
     if (marca && marca.sel !== sel) marca = null;
     const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
-    if (!aMexer) poeRolo();
+    if (!aMexer) poeRolo(); poeMov(base);
     cena.mostra({ fita: !!fita, medidas: medidasCena(), marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
     poePilula(); if (!aMexer) poeAcoes();
   }
@@ -514,7 +554,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.4 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.5 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -601,6 +641,8 @@
     else if (d.pj === 'novo') abreNovo();
     else if (d.nv) criaNovo(d.nv);
     else if (d.ftv) exatoFita();
+    else if (d.mvf) acertaFita(+d.mvf);
+    else if (d.mvd) { const v = M.leNumero($('#mvVal').value); if (!(v > 0)) { $('#mvVal').focus(); return diz('Escreva quantos milímetros.'); } moveNum(M.EIXOS.indexOf(d.mvd[0]), d.mvd[1] === '1' ? v : -v, mv.base); }
     else if (d.gd) guardaNome(d.gd);
     else if (d.pj === 'apaga') { const nm = proj.nome; if (N) N.apaga(guarda.atual); delete guarda.projetos[guarda.atual]; semMovel(); diz(`«${nm}» apagado.`); }
     else if (d.pj === 'abreF') $('#fich').click();
@@ -728,7 +770,7 @@
     fecha(); diz(podeGuardar ? `Guardado como «${v}».` : 'Não consegui guardar.');
   }
   dlg.addEventListener('input', e => { if (e.target.id === 'nomeF') nomeF = e.target.value; });
-  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'ftVal') { e.preventDefault(); exatoFita(); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'ftVal') { e.preventDefault(); exatoFita(); } else if (e.target.dataset.mvi) { e.preventDefault(); acertaFita(+e.target.dataset.mvi); } else if (e.target.id === 'mvVal') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
   $('#bProj').onclick = abreAbrir;
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x && x.projetos && typeof x.projetos === 'object') return repoeTudo(x); const p = limpa(x); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
