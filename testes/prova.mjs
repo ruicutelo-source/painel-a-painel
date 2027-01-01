@@ -25,6 +25,8 @@ try {
   await clica('#bProj'); await clica('[data-pj=novo]'); await dorme(1); await clica('[data-mod=aparador]'); await clica('[data-cria]'); await dorme(1);
   await clica('#bProj'); await J(`(()=>{const i=document.querySelector('#pjNome');i.value='Móvel do João "çã" 100%';i.dispatchEvent(new Event('change',{bubbles:true}))})()`); foto('2-projetos'); await clica('#dlg [data-fecha]');
   const pc = await J('__app.proj.pecas.length');
+  // guardar com nome
+  await clica('#bGua'); await dorme(1); foto('2b-guardar'); await J(`(()=>{document.querySelector('#gNome').value='Móvel do João "çã" 100%';document.querySelector('[data-gd=este]').click()})()`); await dorme(1); diz(/Guardado como/.test(await J(`document.querySelector('#aviso').textContent`)), 'guardar com nome');
   // voltar do Android
   await clica('[data-ac=pecas]'); await dorme(1); sh('input keyevent 4'); await dorme(1); diz(await J(`!document.body.classList.contains('folha')`), 'botão voltar fecha a folha');
   // cópia automática ao sair
@@ -39,6 +41,7 @@ try {
   for (let i = 0; i < 12; i++) { await clica('#bExp'); await clica(`[data-ex=${['csv', 'json', 'dxf'][i % 3]}]`); await dorme(.6); await clica('#dlg [data-fecha]'); } diz(true, 'doze exportações seguidas');
   await clica('#bExp'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
   await dorme(2); diz(/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'com o PDF aberto, o ícone volta à app');
+  await clica('#bExp'); await J(`(()=>{const i=document.querySelector('#nomeF');i.value='Orçamento João';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ex=csv]').click()})()`); await dorme(2); diz(/Orçamento João\.csv/.test(sh('ls "/sdcard/Download/Painel a Painel/"')), 'ficheiro com o nome escolhido'); await clica('#dlg [data-fecha]');
   const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências', '\n' + dl);
   execSync(`adb pull "/sdcard/Download/Painel a Painel" saida/transferencias`);
   // apagar tudo o que há e repor a cópia
