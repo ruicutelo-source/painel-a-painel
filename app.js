@@ -29,6 +29,9 @@
   let passado = [], futuro = [], antesArrasto = null;
   let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
+    if (!guarda.atual) { // nenhum móvel aberto: só passa a existir quando tiver alguma coisa
+      if (!proj.pecas.length) return; guarda.atual = 'j' + novoId(); proj.nome = nomeLivre();
+    }
     guarda.projetos[guarda.atual] = { ...proj, alterado: Date.now() };
     try { if (N) podeGuardar = N.guarda(guarda.atual, String(proj.nome), JSON.stringify(guarda.projetos[guarda.atual])); else { localStorage.setItem(CH, JSON.stringify(guarda)); podeGuardar = true; } } catch (e) { podeGuardar = false; }
   }
@@ -466,7 +469,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.1 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.2 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -549,12 +552,11 @@
       });
       aba = 'painel'; fecha(); redesenha(); if (cena && proj.pecas.length === 1) cena.enquadra(); diz('Painel criado ao centro. Use Encostar ou Esticar até encher o vão.');
     }
-    else if (d.abre) { juntos = null; varios = false; guarda.atual = d.abre; proj = guarda.projetos[d.abre]; passado = []; futuro = []; sel = null; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
-    else if (d.pj === 'novo') { projetoNovo('Projeto novo'); grava(); fecha(); redesenha(); abreBiblioteca(); }
+    else if (d.abre) { sel = null; juntos = null; varios = false; guarda.atual = d.abre; proj = guarda.projetos[d.abre]; passado = []; futuro = []; sel = null; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
+    else if (d.pj === 'novo') abreNovo();
+    else if (d.nv) criaNovo(d.nv);
     else if (d.gd) guardaNome(d.gd);
-    else if (d.pj === 'tudo') { nomeF = 'Painel a Painel ' + new Date().toISOString().slice(0, 10); abre(`<h2>Guardar cópia de tudo</h2>${campoF()}<p class="sub">Leva todos os móveis num só ficheiro.</p><div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="tudo">Guardar ficheiro</button></div>`); }
-    else if (d.pj === 'copia') { const c = clona(proj); projetoNovo((c.nome + ' (cópia)').slice(0, 80)); proj = { ...c, nome: proj.nome }; grava(); fecha(); redesenha(); }
-    else if (d.pj === 'apaga') { if (!d.certo) { b.dataset.certo = 1; b.textContent = 'Toque outra vez para apagar de vez'; return; } if (N) N.apaga(guarda.atual); delete guarda.projetos[guarda.atual]; const r = Object.keys(guarda.projetos)[0]; if (r) { guarda.atual = r; proj = guarda.projetos[r]; passado = []; futuro = []; sel = null; } else projetoNovo('Projeto novo'); grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
+    else if (d.pj === 'apaga') { const nm = proj.nome; if (N) N.apaga(guarda.atual); delete guarda.projetos[guarda.atual]; semMovel(); diz(`«${nm}» apagado.`); }
     else if (d.pj === 'abreF') $('#fich').click();
     else if (d.ex === 'escala') abreEscala();
     else if (d.xq) { esc_.que = d.xq; esc_.s = 0; esc_.pg = 0; abreEscala(); }
@@ -573,12 +575,64 @@
   let nomeF = ''; // nome do próximo ficheiro; começa pelo do projeto
   const campoF = (rot = 'Nome do ficheiro') => `<label class="c" style="margin-bottom:10px">${rot}<input id="nomeF" value="${esc(nomeF)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>`;
   const limpo = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
-  function abreGuardar() {
-    fechaDesenho(); grava();
-    abre(`<h2>Guardar</h2><label class="c">Nome do móvel<input id="gNome" value="${esc(proj.nome)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
-      <div class="lst" style="margin-top:12px"><button class="p" data-gd="este">Guardar com este nome</button><button data-gd="novo" style="min-height:62px">Guardar como outro móvel<br><span class="sub">Fica uma cópia com o nome novo. O original mantém-se.</span></button><button data-gd="fich" style="min-height:62px">Guardar num ficheiro<br><span class="sub">Para ter fora da app ou passar a outro aparelho.</span></button></div>
-      <p class="sub">O que vai mudando no móvel fica sempre guardado sozinho. Para abrir outro, toque no nome em cima.</p><button data-fecha>Fechar</button>`);
+  const nomeLivre = () => { const t = new Set(Object.values(guarda.projetos).map(p => p.nome.toLowerCase())); let i = 1; while (t.has('móvel ' + i)) i++; return 'Móvel ' + i; };
+  function abreNome(k) { // 'este' muda o nome; 'novo' guarda uma cópia com outro nome
+    abre(`<h2>${k === 'novo' ? 'Guardar como' : 'Nome do móvel'}</h2><label class="c">Nome<input id="gNome" data-k="${k}" value="${esc(k === 'novo' ? (proj.nome + ' 2').slice(0, 80) : proj.nome)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+      <p class="sub">${k === 'novo' ? 'Fica uma cópia com o nome novo, e passa a trabalhar nela. O original mantém-se.' : 'É com este nome que o encontra em Abrir.'}</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-gd="${k}">Guardar</button></div>`);
   }
+  function abreNovo() {
+    fechaDesenho(); grava();
+    abre(`<h2>Novo móvel</h2><label class="c">Nome<input id="nvNome" value="${esc(nomeLivre())}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+      <div class="lst" style="margin-top:12px"><button class="p" data-nv="bib" style="min-height:62px">Escolher um modelo<br><span class="sub" style="color:inherit">Armário, estante, aparador… com as suas medidas.</span></button><button data-nv="vazio" style="min-height:62px">Começar do zero<br><span class="sub">Desenha os painéis com o dedo, em 2D.</span></button></div><button data-fecha>Cancelar</button>`);
+  }
+  function criaNovo(k) {
+    const i = $('#nvNome'), v = i.value.trim().replace(/\s+/g, ' '); if (!v) { i.focus(); return diz('Escreva um nome.'); }
+    if (Object.values(guarda.projetos).some(p => p.nome.toLowerCase() === v.toLowerCase())) { i.focus(); i.select(); return diz('Já tem um móvel com esse nome. Escreva outro.'); }
+    projetoNovo(v); grava(); fecha(); redesenha(); if (k === 'bib') abreBiblioteca(); else abreDesenho();
+  }
+  const quandoFoi = t => t ? new Date(t).toLocaleDateString('pt-PT') + ', ' + new Date(t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
+  function abreAbrir() {
+    fechaDesenho(); grava(); const l = Object.entries(guarda.projetos).sort((a, b) => (b[1].alterado || 0) - (a[1].alterado || 0));
+    abre(`<h2>Abrir móvel</h2><div class="lst">${l.map(([k, p]) => `<button data-abre="${esc(k)}" style="min-height:58px"${k === guarda.atual ? ' disabled' : ''}>${esc(p.nome)}${k === guarda.atual ? ' (aberto)' : ''}<br><span class="sub">${p.pecas.length} painéis · ${quandoFoi(p.alterado)}</span></button>`).join('') || '<p>Ainda não há móveis guardados.</p>'}</div>
+      <div class="g2"><button class="p" data-pj="novo">Novo móvel</button><button data-pj="abreF">Abrir de um ficheiro</button></div><button data-fecha style="margin-top:10px">Cancelar</button>`);
+  }
+  function semMovel() { // área de trabalho limpa, sem nenhum móvel aberto
+    sel = null; juntos = null; varios = false; menu = null; marca = null; passado = []; futuro = []; guarda.atual = null; proj = F.novoProjeto('Nenhum móvel aberto');
+    try { if (N) { if (N.fecha) N.fecha(); } else localStorage.setItem(CH, JSON.stringify(guarda)); } catch (e) { /* fica como estava */ }
+    redesenha(); abreAbrir();
+  }
+  function abreFicheiro(k) {
+    nomeF = k === 'tudo' ? 'Painel a Painel ' + new Date().toISOString().slice(0, 10) : proj.nome;
+    const [t, x] = { pdf: ['Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos.'], csv: ['Lista de corte (Excel)', 'Ficheiro CSV, que abre no Excel.'], dxf: ['Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], json: ['Ficheiro deste móvel', 'Para o ter fora da app ou passar a outro aparelho.'], tudo: ['Cópia de todos os móveis', 'Leva tudo num só ficheiro. ' + (N ? 'A app já guarda uma por dia, sozinha, em Documentos › Painel a Painel.' : 'Os móveis estão neste navegador: se limpar os dados dele, perdem-se.')] }[k];
+    abre(`<h2>${t}</h2>${campoF()}<p class="sub">${x}</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-ex="${k}">Guardar ficheiro</button></div>`);
+  }
+  /* o menu: tudo o que se faz com o móvel, num só sítio */
+  const MENU = [['novo', 'Novo móvel', 'M12 5v14M5 12h14'], ['abrir', 'Abrir…', 'M3 19V5h6l2 3h10v11z'], ['fechar', 'Fechar móvel', 'M6 6l12 12M18 6L6 18', 1], 0,
+    ['guardar', 'Guardar', 'M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7', 1], ['como', 'Guardar como…', 'M4 4h13l3 3v13H4zM12 10v7M8.500 13.500h7', 1], ['nome', 'Mudar o nome…', 'M4 20l1-4L16 5l3 3L8 19z', 1], 0,
+    ['imprimir', 'Imprimir à escala…', 'M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z', 2], ['g-exportar', 'Exportar', 'M12 15V3M7.500 7.500L12 3l4.500 4.500M4 14v7h16v-7', 2, [['pdf', 'Caderno de fabrico (PDF)'], ['csv', 'Lista de corte (Excel)'], ['dxf', 'Desenhos para CNC (DXF)'], ['json', 'Ficheiro deste móvel']]],
+    ['g-copias', 'Cópias de segurança', 'M4 8h12v12H4zM8 8V4h12v12h-4', 0, [['tudo', 'Guardar cópia de tudo'], ['repor', 'Repor uma cópia']]], 0,
+    ['apagar', 'Apagar móvel…', 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 1], ...(N && N.sai ? [['sair', 'Sair da aplicação', 'M10 4H4v16h6M9 12h12M16.500 7.500L21 12l-4.500 4.500']] : [])];
+  let grupoM = null; const elMenu = $('#menuF');
+  function poeMenu(ver) {
+    $('#tapa').hidden = elMenu.hidden = !ver; $('#bMenu').setAttribute('aria-expanded', ver); if (!ver) return;
+    const nada = q => (q === 1 && !guarda.atual) || (q === 2 && !proj.pecas.length), it = ([k, t, ic, q, sub]) => `<button data-m="${k}"${nada(q) ? ' disabled' : ''}${sub ? ` aria-expanded="${grupoM === k}"` : ''}${k === 'apagar' ? ' class="mau"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}"/></svg>${t}${sub ? '<b>›</b>' : ''}</button>` + (sub && grupoM === k ? sub.map(([a, b]) => `<button class="sb" data-m="${a}">${b}</button>`).join('') : '');
+    elMenu.innerHTML = MENU.map(x => x ? it(x) : '<hr>').join('') + `<p class="sub">${VERSAO}</p>`;
+    const ab = elMenu.querySelectorAll('.sb'); if (ab.length) ab[ab.length - 1].scrollIntoView({ block: 'nearest' });
+  }
+  function fazMenu(k) {
+    if (k.startsWith('g-')) { grupoM = grupoM === k ? null : k; return poeMenu(true); }
+    poeMenu(false); if (k !== 'repor') fechaDesenho();
+    if (k === 'novo') abreNovo(); else if (k === 'abrir') abreAbrir();
+    else if (k === 'fechar') { grava(); semMovel(); }
+    else if (k === 'guardar') { if (/^(projeto novo|móvel \d+)$/i.test(proj.nome)) return abreNome('este'); grava(); diz(podeGuardar ? `«${proj.nome}» guardado.` : 'Não consegui guardar.'); }
+    else if (k === 'como') { grava(); abreNome('novo'); } else if (k === 'nome') abreNome('este');
+    else if (k === 'imprimir') { nomeF = proj.nome; abreEscala(); } else if (k === 'repor') $('#fich').click();
+    else if (k === 'apagar') abre(`<h2>Apagar «${esc(proj.nome)}»?</h2><p>Sai da app de vez e não dá para anular.</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-pj="apaga">Apagar</button></div>`);
+    else if (k === 'sair') { grava(); N.sai(); } else abreFicheiro(k);
+  }
+  $('#bMenu').onclick = () => { grupoM = null; poeMenu(elMenu.hidden); };
+  $('#tapa').onclick = () => poeMenu(false);
+  elMenu.onclick = e => { const b = e.target.closest('button'); if (b) fazMenu(b.dataset.m); };
   function guardaNome(k) {
     const i = $('#gNome'), v = i.value.trim().replace(/\s+/g, ' '); if (!v) { i.focus(); return diz('Escreva um nome.'); }
     const igual = Object.entries(guarda.projetos).some(([id, p]) => id !== guarda.atual && p.nome.toLowerCase() === v.toLowerCase());
@@ -588,17 +642,14 @@
     }
     if (igual) { i.focus(); i.select(); return diz('Já tem outro móvel com esse nome. Escreva um diferente.'); }
     if (v !== proj.nome) muda(() => { proj.nome = v; }); else grava();
-    if (k === 'fich') { nomeF = v; return abre(`<h2>Guardar num ficheiro</h2>${campoF()}<div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="json">Guardar ficheiro</button></div>`); }
     fecha(); diz(podeGuardar ? `Guardado como «${v}».` : 'Não consegui guardar.');
   }
-  $('#bGua').onclick = abreGuardar;
   dlg.addEventListener('input', e => { if (e.target.id === 'nomeF') nomeF = e.target.value; });
-  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome('este'); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
-  $('#bProj').onclick = () => { fechaDesenho(); grava(); abre(`<h2>Projetos</h2><label class="c">Nome deste projeto<input id="pjNome" value="${esc(proj.nome)}" maxlength="80"></label><div class="g2" style="margin-top:10px"><button class="p" data-pj="novo">Projeto novo</button><button data-pj="copia">Duplicar este</button><button data-pj="apaga" style="grid-column:1/-1">Apagar este</button></div><h3>Todos os projetos</h3><div class="g2"><button data-pj="tudo">Guardar cópia de tudo</button><button data-pj="abreF">Repor uma cópia</button></div><p class="sub">${N ? 'A app guarda sozinha uma cópia de tudo, por dia, na pasta Documentos › Painel a Painel.' : 'Os projetos estão guardados neste navegador. Se limpar os dados dele, perdem-se: guarde uma cópia.'}</p><h3>Guardados ${N ? 'na aplicação' : 'neste aparelho'}</h3><div class="lst">${Object.entries(guarda.projetos).sort((a, b) => b[1].alterado - a[1].alterado).map(([k, p]) => `<button data-abre="${k}"${k === guarda.atual ? ' disabled' : ''}>${esc(p.nome)} <span class="sub">${p.pecas.length} painéis${k === guarda.atual ? ' · aberto' : ''}</span></button>`).join('')}</div><button data-fecha>Fechar</button><p class="sub" style="margin-top:10px">${VERSAO}</p>`); };
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
+  $('#bProj').onclick = abreAbrir;
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x && x.projetos && typeof x.projetos === 'object') return repoeTudo(x); const p = limpa(x); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
   /* ---------- exportar ---------- */
-  $('#bExp').onclick = () => { if (!proj.pecas.length) return diz('Ainda não há nada para exportar.'); nomeF = proj.nome; abre(`<h2>Exportar</h2>${campoF()}<div class="lst">${[['pdf', 'Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos. Serve para imprimir.'], ['escala', 'Imprimir à escala (PDF)', 'O móvel ou os planos de corte, na folha que escolher: A4, A3, A2, A1 ou A0.'], ['csv', 'Lista de corte (Excel)', 'Ficheiro CSV que abre no Excel.'], ['dxf', 'Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], ['json', 'Cópia do projeto', 'Para guardar ou passar a outro aparelho.']].map(([k, t, s]) => `<button data-ex="${k}" style="min-height:62px">${t}<br><span class="sub">${s}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
   // repõe uma cópia de tudo: junta o que falta e fica com a versão mais recente do que já cá está
   function repoeTudo(x) {
     let novos = 0, atuais = 0, maus = 0; grava();
@@ -608,14 +659,14 @@
       if (ja && ja.alterado >= quando) continue;
       ja ? atuais++ : novos++; guarda.projetos[id] = { ...p, alterado: quando }; if (N) N.guarda(id, String(p.nome), JSON.stringify(guarda.projetos[id]));
     }
-    const vai = guarda.projetos[x.atual] ? x.atual : guarda.atual; guarda.atual = vai; proj = guarda.projetos[vai]; passado = []; futuro = []; sel = null; juntos = null; varios = false; marca = null;
+    const vai = guarda.projetos[x.atual] ? x.atual : guarda.atual || Object.keys(guarda.projetos)[0]; if (!vai) return diz('Este ficheiro não tem móveis.'); guarda.atual = vai; proj = guarda.projetos[vai]; passado = []; futuro = []; sel = null; juntos = null; varios = false; marca = null;
     if (N) N.guarda(vai, String(proj.nome), JSON.stringify(proj)); else grava();
     fecha(); redesenha(); if (cena) cena.enquadra();
     diz(`Cópia reposta: ${novos} ${novos === 1 ? 'projeto novo' : 'projetos novos'}, ${atuais} atualizados.` + (maus ? ` ${maus} não se conseguiram ler.` : ''), 7000);
   }
   // botão «voltar» do Android: fecha o que estiver aberto; devolve false quando já não há nada para fechar
   function voltar() {
-    if (dlg.open) fecha(); else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
+    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
     else if (sel || menu || varios) { sel = null; juntos = null; menu = null; varios = false; marca = null; redesenha(); } else if (des) fechaDesenho(); else return false;
     return true;
   }
@@ -640,16 +691,17 @@
       const filename = k === 'tudo' ? nome + '.json' : k === 'folha' ? nome + (esc_.que === 'corte' ? ' - cortes ' : ' - escala ') + esc_.folha + '.pdf' : nome + '.' + k;
       if (N) { // guarda em Transferências e, se for PDF, abre-o
         const b64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => ko(r.error); r.readAsDataURL(data); });
-        const er = N.ficheiro(filename, data.type || 'application/octet-stream', b64); if (er) throw new Error(er); return diz(filename + ' guardado em Transferências › Painel a Painel.', 6000);
+        const er = N.ficheiro(filename, data.type || 'application/octet-stream', b64); if (er) throw new Error(er); if (k !== 'folha') fecha(); return diz(filename + ' guardado em Transferências › Painel a Painel.', 6000);
       }
       if (window.claude && window.claude.use) { const dl = await window.claude.use('downloads'); if (!dl) throw new Error('Aqui não é possível guardar ficheiros.'); await dl.save({ filename, data }); }
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
-      diz('Ficheiro ' + filename + ' pronto.');
+      if (k !== 'folha') fecha(); diz('Ficheiro ' + filename + ' pronto.');
     } catch (er) { diz('Não foi guardado. ' + ((er && er.message) || '')); } finally { b.disabled = false; }
   }
 
   /* ---------- arranque ---------- */
   if (guarda.atual && guarda.projetos[guarda.atual]) proj = guarda.projetos[guarda.atual];
+  else if (Object.keys(guarda.projetos).length) { proj = F.novoProjeto('Nenhum móvel aberto'); setTimeout(abreAbrir); }
   else {
     projetoNovo('Armário de exemplo');
     B.cria('arrumos', {}).pecas.forEach(p => { const q = { ...p, id: novoId(), modulo: 1, mat: p.mat === 'costas' ? 'costas' : 'corpo' }; acertaOrla(q); proj.pecas.push(q); }); grava();
