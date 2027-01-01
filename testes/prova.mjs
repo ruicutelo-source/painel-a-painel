@@ -22,11 +22,12 @@ try {
   diz(await J('!!__app.cena'), '3D funciona'); diz(await J('__app.proj.pecas.length') === 12, 'armário de exemplo'); foto('1-inicio');
   diz(await J('localStorage.length') === 0, 'nada fica no navegador');
   // projeto novo com nome próprio e acentos
-  await clica('#bProj'); await clica('[data-pj=novo]'); await dorme(1); await clica('[data-mod=aparador]'); await clica('[data-cria]'); await dorme(1);
-  await clica('#bProj'); await J(`(()=>{const i=document.querySelector('#pjNome');i.value='Móvel do João "çã" 100%';i.dispatchEvent(new Event('change',{bubbles:true}))})()`); foto('2-projetos'); await clica('#dlg [data-fecha]');
+  const M = async k => { await clica('#bMenu'); if (['pdf', 'csv', 'dxf', 'json'].includes(k)) await clica('[data-m=g-exportar]'); await clica(`[data-m=${k}]`); };
+  await M('novo'); await clica('[data-nv=bib]'); await dorme(1); await clica('[data-mod=aparador]'); await clica('[data-cria]'); await dorme(1);
+  await clica('#bMenu'); await dorme(1); foto('2-projetos'); await clica('#tapa');
   const pc = await J('__app.proj.pecas.length');
   // guardar com nome
-  await clica('#bGua'); await dorme(1); foto('2b-guardar'); await J(`(()=>{document.querySelector('#gNome').value='Móvel do João "çã" 100%';document.querySelector('[data-gd=este]').click()})()`); await dorme(1); diz(/Guardado como/.test(await J(`document.querySelector('#aviso').textContent`)), 'guardar com nome');
+  await M('nome'); await dorme(1); foto('2b-guardar'); await J(`(()=>{document.querySelector('#gNome').value='Móvel do João "çã" 100%';document.querySelector('[data-gd=este]').click()})()`); await dorme(1); diz(/Guardado como/.test(await J(`document.querySelector('#aviso').textContent`)), 'guardar com nome');
   // voltar do Android
   await clica('[data-ac=pecas]'); await dorme(1); sh('input keyevent 4'); await dorme(1); diz(await J(`!document.body.classList.contains('folha')`), 'botão voltar fecha a folha');
   // cópia automática ao sair
@@ -37,11 +38,11 @@ try {
   // limpar o Chrome
   let limpou = ''; try { limpou = sh('pm clear com.android.chrome').trim(); } catch { limpou = 'sem Chrome no emulador'; } sh(`am force-stop ${PK}`); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 2, 'limpar o Chrome não apaga nada', limpou);
   // exportar
-  for (const k of ['csv', 'json']) { await clica('#bExp'); await clica(`[data-ex=${k}]`); await dorme(2); await clica('#dlg [data-fecha]'); }
-  for (let i = 0; i < 12; i++) { await clica('#bExp'); await clica(`[data-ex=${['csv', 'json', 'dxf'][i % 3]}]`); await dorme(.6); await clica('#dlg [data-fecha]'); } diz(true, 'doze exportações seguidas');
-  await clica('#bExp'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
+  for (const k of ['csv', 'json']) { await M(k); await clica(`[data-ex=${k}]`); await dorme(2); }
+  for (let i = 0; i < 12; i++) { const k = ['csv', 'json', 'dxf'][i % 3]; await M(k); await clica(`[data-ex=${k}]`); await dorme(.8); } diz(true, 'doze exportações seguidas');
+  await M('pdf'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
   await dorme(2); diz(/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'com o PDF aberto, o ícone volta à app');
-  await clica('#bExp'); await J(`(()=>{const i=document.querySelector('#nomeF');i.value='Orçamento João';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ex=csv]').click()})()`); await dorme(2); diz(/Orçamento João\.csv/.test(sh('ls "/sdcard/Download/Painel a Painel/"')), 'ficheiro com o nome escolhido'); await clica('#dlg [data-fecha]');
+  await M('csv'); await J(`(()=>{const i=document.querySelector('#nomeF');i.value='Orçamento João';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ex=csv]').click()})()`); await dorme(2); diz(/Orçamento João\.csv/.test(sh('ls "/sdcard/Download/Painel a Painel/"')), 'ficheiro com o nome escolhido');
   const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências', '\n' + dl);
   execSync(`adb pull "/sdcard/Download/Painel a Painel" saida/transferencias`);
   // apagar tudo o que há e repor a cópia
@@ -50,6 +51,8 @@ try {
   diz(await J(`Object.values(__app.guarda.projetos).some(p=>p.nome.startsWith('Móvel do João')&&p.pecas.length===${pc})`), 'cópia reposta', await J(`document.querySelector('#aviso').textContent`)); foto('5-reposta');
   // projeto muito grande
   const g = await J(`(()=>{const p=JSON.parse(JSON.stringify(__app.proj));while(p.pecas.length<12000)p.pecas.push({...p.pecas[0],id:'x'+p.pecas.length});const s=JSON.stringify(p),ok=Nativo.guarda('grande','Grande',s);const v=JSON.parse(Nativo.le()).projetos.grande;Nativo.apaga('grande');Nativo.guarda(__app.guarda.atual,__app.proj.nome,JSON.stringify(__app.proj));return [ok,s.length,JSON.stringify(v)===s]})()`); diz(g[0] && g[2], 'projeto enorme grava e lê igual', g[1]);
+  // fechar o móvel, sair e voltar a entrar
+  { const t = await J('Object.keys(__app.guarda.projetos).length'); await M('fechar'); await dorme(1); foto('5b-fechado'); await clica('#dlg [data-fecha]'); await M('sair'); await dorme(3); diz(!/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'Sair fecha a app'); await abre(); diz(await J("!!document.querySelector('[data-abre]')") && await J('Object.keys(__app.guarda.projetos).length') === t, 'volta à lista, com tudo guardado'); await clica('[data-abre]'); await dorme(1); diz(await J('__app.proj.pecas.length') > 0, 'abre um móvel da lista'); }
   // versão final por cima, sem perder nada
   const antes = await J('Object.keys(__app.guarda.projetos).length'); sh(`am force-stop ${PK}`); adb('install', '-r', process.argv[3]); sh(`am start -W -n ${PK}/.Principal`); await dorme(10); foto('6-final');
   sh('input keyevent 3'); await dorme(1); adb('install', '-r', '-d', process.argv[2]); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === antes, 'instalar por cima mantém os projetos', antes);

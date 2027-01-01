@@ -121,7 +121,9 @@ public class Principal extends Activity {
             try { base.guarda(id, nome, dados); } catch (RuntimeException e) { Log.e(LOG, "guardar", e); return false; }
             porCopiar = true; fundo.removeCallbacks(copia); fundo.postDelayed(copia, 20000); return true;
         }
-        @JavascriptInterface public void apaga(String id) { base.apaga(id); }
+        @JavascriptInterface public void apaga(String id) { base.apaga(id); porCopiar = true; }
+        @JavascriptInterface public void fecha() { base.ajuste("atual", null); }
+        @JavascriptInterface public void sai() { runOnUiThread(Principal.this::finishAndRemoveTask); }
         /** Devolve texto vazio se correu bem, ou o que falhou. */
         @JavascriptInterface public String ficheiro(String nome, String mime, String b64) {
             Uri u = null;
