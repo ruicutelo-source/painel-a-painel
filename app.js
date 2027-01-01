@@ -32,7 +32,7 @@
     guarda.projetos[guarda.atual] = { ...proj, alterado: Date.now() };
     try { if (N) podeGuardar = N.guarda(guarda.atual, String(proj.nome), JSON.stringify(guarda.projetos[guarda.atual])); else { localStorage.setItem(CH, JSON.stringify(guarda)); podeGuardar = true; } } catch (e) { podeGuardar = false; }
   }
-  let tAviso; const diz = (t, ms = 4200) => { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, ms); };
+  let tAviso; const elAviso = $('#aviso'), diz = (t, ms = 4200) => { const a = elAviso, j = $('#dlg'); (j.open ? j : document.body).append(a); /* à frente da janela aberta */ a.textContent = t; a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, ms); };
   function muda(f) { // toda a alteração passa por aqui: dá para anular e fica guardada
     const antes = JSON.stringify(proj), r = f(proj);
     if (r && r.erro) { diz(r.erro); redesenha(); return false; }
@@ -415,7 +415,7 @@
     }),
     esconder: () => muda(() => { const p = peca(); p.oculta = !p.oculta; if (p.oculta) { sel = null; diz('Painel escondido. Continua na lista de corte.'); } }),
     apagar: () => muda(() => { const js = quaisSao(proj.pecas); proj.pecas = proj.pecas.filter(p => !js.has(p.id)); sel = null; juntos = null; diz(js.size > 1 ? js.size + ' painéis excluídos. Pode anular com ↶.' : 'Painel excluído. Pode anular com ↶.'); }),
-    catalogo: () => abreCatalogo(), imprimeCorte: () => { esc_.que = 'corte'; esc_.s = 0; esc_.pg = 0; abreEscala(); },
+    catalogo: () => abreCatalogo(), imprimeCorte: () => { nomeF = proj.nome; esc_.que = 'corte'; esc_.s = 0; esc_.pg = 0; abreEscala(); },
     novoMat: () => muda(() => { proj.materiais.push({ id: 'm' + novoId(), nome: 'Novo material', esp: 19, comp: 2750, larg: 1830, preco: 0, veio: false, cor: '#c9b48e' }); })
   };
   $('#painel').addEventListener('click', e => {
@@ -466,7 +466,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10 · 31/12/2026', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => dlg.open && dlg.close();
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.1 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -551,7 +551,8 @@
     }
     else if (d.abre) { juntos = null; varios = false; guarda.atual = d.abre; proj = guarda.projetos[d.abre]; passado = []; futuro = []; sel = null; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
     else if (d.pj === 'novo') { projetoNovo('Projeto novo'); grava(); fecha(); redesenha(); abreBiblioteca(); }
-    else if (d.pj === 'tudo') exporta('tudo', b);
+    else if (d.gd) guardaNome(d.gd);
+    else if (d.pj === 'tudo') { nomeF = 'Painel a Painel ' + new Date().toISOString().slice(0, 10); abre(`<h2>Guardar cópia de tudo</h2>${campoF()}<p class="sub">Leva todos os móveis num só ficheiro.</p><div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="tudo">Guardar ficheiro</button></div>`); }
     else if (d.pj === 'copia') { const c = clona(proj); projetoNovo((c.nome + ' (cópia)').slice(0, 80)); proj = { ...c, nome: proj.nome }; grava(); fecha(); redesenha(); }
     else if (d.pj === 'apaga') { if (!d.certo) { b.dataset.certo = 1; b.textContent = 'Toque outra vez para apagar de vez'; return; } if (N) N.apaga(guarda.atual); delete guarda.projetos[guarda.atual]; const r = Object.keys(guarda.projetos)[0]; if (r) { guarda.atual = r; proj = guarda.projetos[r]; passado = []; futuro = []; sel = null; } else projetoNovo('Projeto novo'); grava(); fecha(); redesenha(); if (cena) cena.enquadra(); }
     else if (d.pj === 'abreF') $('#fich').click();
@@ -568,11 +569,36 @@
   }
   $('#bNovo').onclick = abreBiblioteca; $('#bDes').onclick = () => volta(passado, futuro); $('#bRef').onclick = () => volta(futuro, passado);
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.matches('input') || dlg.open) return; if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? volta(futuro, passado) : volta(passado, futuro); } if (e.key.toLowerCase() === 'y') { e.preventDefault(); volta(futuro, passado); } });
+  /* ---------- guardar com nome ---------- */
+  let nomeF = ''; // nome do próximo ficheiro; começa pelo do projeto
+  const campoF = (rot = 'Nome do ficheiro') => `<label class="c" style="margin-bottom:10px">${rot}<input id="nomeF" value="${esc(nomeF)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>`;
+  const limpo = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
+  function abreGuardar() {
+    fechaDesenho(); grava();
+    abre(`<h2>Guardar</h2><label class="c">Nome do móvel<input id="gNome" value="${esc(proj.nome)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+      <div class="lst" style="margin-top:12px"><button class="p" data-gd="este">Guardar com este nome</button><button data-gd="novo" style="min-height:62px">Guardar como outro móvel<br><span class="sub">Fica uma cópia com o nome novo. O original mantém-se.</span></button><button data-gd="fich" style="min-height:62px">Guardar num ficheiro<br><span class="sub">Para ter fora da app ou passar a outro aparelho.</span></button></div>
+      <p class="sub">O que vai mudando no móvel fica sempre guardado sozinho. Para abrir outro, toque no nome em cima.</p><button data-fecha>Fechar</button>`);
+  }
+  function guardaNome(k) {
+    const i = $('#gNome'), v = i.value.trim().replace(/\s+/g, ' '); if (!v) { i.focus(); return diz('Escreva um nome.'); }
+    const igual = Object.entries(guarda.projetos).some(([id, p]) => id !== guarda.atual && p.nome.toLowerCase() === v.toLowerCase());
+    if (k === 'novo') {
+      if (igual || v.toLowerCase() === proj.nome.toLowerCase()) { i.focus(); i.select(); return diz('Já tem um móvel com esse nome. Escreva outro.'); }
+      const c = clona(proj), de = proj.nome; projetoNovo(v); proj = { ...c, nome: v }; grava(); fecha(); redesenha(); return diz(`Está agora em «${v}». O original «${de}» ficou guardado.`, 6000);
+    }
+    if (igual) { i.focus(); i.select(); return diz('Já tem outro móvel com esse nome. Escreva um diferente.'); }
+    if (v !== proj.nome) muda(() => { proj.nome = v; }); else grava();
+    if (k === 'fich') { nomeF = v; return abre(`<h2>Guardar num ficheiro</h2>${campoF()}<div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="json">Guardar ficheiro</button></div>`); }
+    fecha(); diz(podeGuardar ? `Guardado como «${v}».` : 'Não consegui guardar.');
+  }
+  $('#bGua').onclick = abreGuardar;
+  dlg.addEventListener('input', e => { if (e.target.id === 'nomeF') nomeF = e.target.value; });
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome('este'); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
   $('#bProj').onclick = () => { fechaDesenho(); grava(); abre(`<h2>Projetos</h2><label class="c">Nome deste projeto<input id="pjNome" value="${esc(proj.nome)}" maxlength="80"></label><div class="g2" style="margin-top:10px"><button class="p" data-pj="novo">Projeto novo</button><button data-pj="copia">Duplicar este</button><button data-pj="apaga" style="grid-column:1/-1">Apagar este</button></div><h3>Todos os projetos</h3><div class="g2"><button data-pj="tudo">Guardar cópia de tudo</button><button data-pj="abreF">Repor uma cópia</button></div><p class="sub">${N ? 'A app guarda sozinha uma cópia de tudo, por dia, na pasta Documentos › Painel a Painel.' : 'Os projetos estão guardados neste navegador. Se limpar os dados dele, perdem-se: guarde uma cópia.'}</p><h3>Guardados ${N ? 'na aplicação' : 'neste aparelho'}</h3><div class="lst">${Object.entries(guarda.projetos).sort((a, b) => b[1].alterado - a[1].alterado).map(([k, p]) => `<button data-abre="${k}"${k === guarda.atual ? ' disabled' : ''}>${esc(p.nome)} <span class="sub">${p.pecas.length} painéis${k === guarda.atual ? ' · aberto' : ''}</span></button>`).join('')}</div><button data-fecha>Fechar</button><p class="sub" style="margin-top:10px">${VERSAO}</p>`); };
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x && x.projetos && typeof x.projetos === 'object') return repoeTudo(x); const p = limpa(x); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
   /* ---------- exportar ---------- */
-  $('#bExp').onclick = () => { if (!proj.pecas.length) return diz('Ainda não há nada para exportar.'); abre(`<h2>Exportar</h2><div class="lst">${[['pdf', 'Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos. Serve para imprimir.'], ['escala', 'Imprimir à escala (PDF)', 'O móvel ou os planos de corte, na folha que escolher: A4, A3, A2, A1 ou A0.'], ['csv', 'Lista de corte (Excel)', 'Ficheiro CSV que abre no Excel.'], ['dxf', 'Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], ['json', 'Cópia do projeto', 'Para guardar ou passar a outro aparelho.']].map(([k, t, s]) => `<button data-ex="${k}" style="min-height:62px">${t}<br><span class="sub">${s}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
+  $('#bExp').onclick = () => { if (!proj.pecas.length) return diz('Ainda não há nada para exportar.'); nomeF = proj.nome; abre(`<h2>Exportar</h2>${campoF()}<div class="lst">${[['pdf', 'Caderno de fabrico (PDF)', 'Desenho, lista, planos de corte, furação e custos. Serve para imprimir.'], ['escala', 'Imprimir à escala (PDF)', 'O móvel ou os planos de corte, na folha que escolher: A4, A3, A2, A1 ou A0.'], ['csv', 'Lista de corte (Excel)', 'Ficheiro CSV que abre no Excel.'], ['dxf', 'Desenhos para CNC (DXF)', 'Contorno e furos de cada painel, em mm.'], ['json', 'Cópia do projeto', 'Para guardar ou passar a outro aparelho.']].map(([k, t, s]) => `<button data-ex="${k}" style="min-height:62px">${t}<br><span class="sub">${s}</span></button>`).join('')}</div><button data-fecha>Fechar</button>`); };
   // repõe uma cópia de tudo: junta o que falta e fica com a versão mais recente do que já cá está
   function repoeTudo(x) {
     let novos = 0, atuais = 0, maus = 0; grava();
@@ -601,16 +627,17 @@
       ${corte ? (esc_.f && esc_.f.length > 1 ? `<div class="fila"><button data-xp="-1"${esc_.pg ? '' : ' disabled'}>‹ Anterior</button><span style="text-align:center">Folha ${esc_.pg + 1} de ${esc_.f.length}</span><button data-xp="1"${esc_.pg < esc_.f.length - 1 ? '' : ' disabled'}>Seguinte ›</button></div>` : '') : `<label class="v"><input type="checkbox" id="x-sem"${esc_.sem ? ' checked' : ''}> Sem portas nem frentes, para ver o interior</label>`}
       <div class="folhinha">${esc_.f ? E.svgEscala(esc_.f[esc_.pg]) : corte && !l.length ? '<p>Ainda não há nada para cortar.</p>' : '<p>Não cabe nesta folha. Escolha uma folha maior.</p>'}</div>
       <p class="sub">Ao imprimir, escolha <b>100 %</b> ou <b>Tamanho real</b>, nunca «Ajustar à página». Confirme com uma régua a linha de 50 mm no fundo da folha.</p>
+      ${campoF()}
       <div class="fila"><button data-fecha>Fechar</button><button class="p" data-ex="folha"${esc_.f ? '' : ' disabled'}>Guardar PDF</button></div>`);
   }
   dlg.addEventListener('change', e => { const t = e.target; if (t.id === 'x-folha') { esc_.folha = t.value; esc_.s = 0; } else if (t.id === 'x-s') esc_.s = +t.value; else if (t.id === 'x-sem') esc_.sem = t.checked; else return; abreEscala(); });
   async function exporta(k, b) {
     b.disabled = true;
     try {
-      const nome = (proj.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]/g, '').trim() || 'movel').replace(/\s+/g, '_');
+      const nome = limpo(nomeF.replace(/\.(pdf|csv|dxf|json)$/i, '')) || limpo(proj.nome) || 'Móvel';
       if (k === 'tudo') grava();
       const data = k === 'tudo' ? new Blob([JSON.stringify({ tipo: 'painel-a-painel-tudo', atual: guarda.atual, projetos: guarda.projetos })], { type: 'application/json' }) : k === 'folha' ? await window.Escala.pdfEscala(esc_.f) : k === 'pdf' ? await window.fazPDF(proj, cena && cena.foto()) : new Blob([k === 'csv' ? F.csv(proj) : k === 'dxf' ? F.dxf(proj, F.furacao(proj).furos) : JSON.stringify(proj)], { type: { csv: 'text/csv', dxf: 'application/dxf', json: 'application/json' }[k] });
-      const filename = k === 'tudo' ? 'Painel_a_Painel_tudo_' + new Date().toISOString().slice(0, 10) + '.json' : k === 'folha' ? nome + (esc_.que === 'corte' ? '_cortes_' : '_escala_') + esc_.folha + '.pdf' : nome + '.' + k;
+      const filename = k === 'tudo' ? nome + '.json' : k === 'folha' ? nome + (esc_.que === 'corte' ? ' - cortes ' : ' - escala ') + esc_.folha + '.pdf' : nome + '.' + k;
       if (N) { // guarda em Transferências e, se for PDF, abre-o
         const b64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => ko(r.error); r.readAsDataURL(data); });
         const er = N.ficheiro(filename, data.type || 'application/octet-stream', b64); if (er) throw new Error(er); return diz(filename + ' guardado em Transferências › Painel a Painel.', 6000);
