@@ -469,7 +469,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.2 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 10.3 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -611,6 +611,7 @@
     ['guardar', 'Guardar', 'M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7', 1], ['como', 'Guardar como…', 'M4 4h13l3 3v13H4zM12 10v7M8.500 13.500h7', 1], ['nome', 'Mudar o nome…', 'M4 20l1-4L16 5l3 3L8 19z', 1], 0,
     ['imprimir', 'Imprimir à escala…', 'M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z', 2], ['g-exportar', 'Exportar', 'M12 15V3M7.500 7.500L12 3l4.500 4.500M4 14v7h16v-7', 2, [['pdf', 'Caderno de fabrico (PDF)'], ['csv', 'Lista de corte (Excel)'], ['dxf', 'Desenhos para CNC (DXF)'], ['json', 'Ficheiro deste móvel']]],
     ['g-copias', 'Cópias de segurança', 'M4 8h12v12H4zM8 8V4h12v12h-4', 0, [['tudo', 'Guardar cópia de tudo'], ['repor', 'Repor uma cópia']]], 0,
+    ['calc', 'Calculadora', 'M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01'], 0,
     ['apagar', 'Apagar móvel…', 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 1], ...(N && N.sai ? [['sair', 'Sair da aplicação', 'M10 4H4v16h6M9 12h12M16.500 7.500L21 12l-4.500 4.500']] : [])];
   let grupoM = null; const elMenu = $('#menuF');
   function poeMenu(ver) {
@@ -621,7 +622,7 @@
   }
   function fazMenu(k) {
     if (k.startsWith('g-')) { grupoM = grupoM === k ? null : k; return poeMenu(true); }
-    poeMenu(false); if (k !== 'repor') fechaDesenho();
+    poeMenu(false); if (k === 'calc') return poeCalc(true); if (k !== 'repor') fechaDesenho();
     if (k === 'novo') abreNovo(); else if (k === 'abrir') abreAbrir();
     else if (k === 'fechar') { grava(); semMovel(); }
     else if (k === 'guardar') { if (/^(projeto novo|móvel \d+)$/i.test(proj.nome)) return abreNome('este'); grava(); diz(podeGuardar ? `«${proj.nome}» guardado.` : 'Não consegui guardar.'); }
@@ -630,6 +631,42 @@
     else if (k === 'apagar') abre(`<h2>Apagar «${esc(proj.nome)}»?</h2><p>Sai da app de vez e não dá para anular.</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-pj="apaga">Apagar</button></div>`);
     else if (k === 'sair') { grava(); N.sai(); } else abreFicheiro(k);
   }
+  /* ---------- calculadora ---------- */
+  const calc = { t: '', fim: false, conta: '' }, elC = $('#calc');
+  // contas com a ordem certa (× e ÷ antes de + e −); «800 − 10 %» tira 10 % aos 800
+  function contaC(t) {
+    const p = t.match(/\d+(?:,\d*)?|,\d+|[+−×÷%]/g) || []; let i = 0;
+    const num = () => { let s = 1; while (p[i] === '−') { s = -s; i++; } const v = parseFloat((p[i++] || '').replace(',', '.')); if (isNaN(v)) throw 0; return s * v; };
+    const termo = () => { let v = num(), pc = false; if (p[i] === '%') { i++; v /= 100; pc = true; } while (p[i] === '×' || p[i] === '÷') { const o = p[i++]; let w = num(); if (p[i] === '%') { i++; w /= 100; } v = o === '×' ? v * w : v / w; pc = false; } return [v, pc]; };
+    let [v] = termo(); while (p[i] === '+' || p[i] === '−') { const o = p[i++], [w, pc] = termo(), x = pc ? v * w : w; v = o === '+' ? v + x : v - x; }
+    if (i < p.length || !isFinite(v)) throw 0; return +v.toPrecision(12);
+  }
+  const numC = v => (Math.abs(v) >= 1e12 || (v && Math.abs(v) < 1e-6) ? v.toExponential(6) : String(+v.toFixed(6))).replace('.', ',').replace('-', '−');
+  function poeC() { let r = ''; if (!calc.fim && /\d.*[+−×÷%]/.test(calc.t)) try { r = '= ' + numC(contaC(calc.t)); } catch (e) { /* conta a meio */ } $('#cConta').textContent = calc.fim ? calc.conta : r; const v = $('#cVisor'); v.textContent = calc.t || '0'; v.scrollLeft = 1e6; }
+  function teclaC(k) {
+    const op = /[+−×÷]/.test(k), u = calc.t.slice(-1);
+    if (k === 'C') { calc.t = ''; calc.conta = ''; calc.fim = false; }
+    else if (k === '⌫') { calc.t = calc.fim ? '' : calc.t.slice(0, -1); calc.fim = false; }
+    else if (k === '=') { if (calc.fim || !calc.t) return; try { const v = contaC(calc.t); calc.conta = calc.t + ' ='; calc.t = numC(v); calc.fim = true; } catch (e) { return diz(/÷0+(,0*)?$/.test(calc.t) ? 'Não se pode dividir por zero.' : 'A conta está incompleta.'); } }
+    else {
+      if (calc.fim) { if (!op && k !== '%') calc.t = ''; else if (/e/.test(calc.t)) calc.t = ''; calc.fim = false; }
+      if (calc.t.length > 60) return;
+      if (op) { if (!calc.t) { if (k !== '−') return; } else if (/[+−×÷]/.test(u)) calc.t = k === '−' && /[×÷]/.test(u) ? calc.t : calc.t.replace(/[+−×÷]+$/, ''); if (!calc.t && k !== '−') return poeC(); calc.t += k; }
+      else if (k === '%') { if (/[\d,]/.test(u)) calc.t += k; }
+      else if (k === ',') { const n0 = calc.t.match(/[\d,]*$/)[0]; if (u !== '%' && !n0.includes(',')) calc.t += n0 ? ',' : '0,'; }
+      else if (u !== '%') calc.t = calc.t.replace(/(^|[+−×÷])0$/, '$1') + k;
+    }
+    poeC();
+  }
+  function poeCalc(ver) { elC.hidden = !ver; $('#bCalc').setAttribute('aria-pressed', ver); if (ver) { poeC(); cabeC(); } }
+  function cabeC(x, y) { // nunca sai do ecrã
+    const r = elC.getBoundingClientRect(); if (x === undefined) { if (!elC.style.left) return; x = r.left; y = r.top; }
+    elC.style.right = elC.style.bottom = 'auto'; elC.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, x)) + 'px'; elC.style.top = Math.max(4, Math.min(innerHeight - r.height - 4, y)) + 'px';
+  }
+  elC.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'cFecha') poeCalc(false); else teclaC(b.textContent); };
+  { const t = $('#cTopo'); let g = null; t.onpointerdown = e => { if (e.target.closest('button')) return; const r = elC.getBoundingClientRect(); g = [e.clientX - r.left, e.clientY - r.top]; t.setPointerCapture(e.pointerId); }; t.onpointermove = e => { if (g) cabeC(e.clientX - g[0], e.clientY - g[1]); }; t.onpointerup = t.onpointercancel = () => { g = null; }; }
+  addEventListener('resize', () => { if (!elC.hidden) cabeC(); });
+  $('#bCalc').onclick = () => poeCalc(elC.hidden);
   $('#bMenu').onclick = () => { grupoM = null; poeMenu(elMenu.hidden); };
   $('#tapa').onclick = () => poeMenu(false);
   elMenu.onclick = e => { const b = e.target.closest('button'); if (b) fazMenu(b.dataset.m); };
@@ -666,7 +703,7 @@
   }
   // botão «voltar» do Android: fecha o que estiver aberto; devolve false quando já não há nada para fechar
   function voltar() {
-    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
+    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (!elC.hidden) poeCalc(false); else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
     else if (sel || menu || varios) { sel = null; juntos = null; menu = null; varios = false; marca = null; redesenha(); } else if (des) fechaDesenho(); else return false;
     return true;
   }
@@ -708,5 +745,5 @@
   }
   redesenha(); if (cena) cena.vista('3D');
   if (!N && !window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar };
+  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar, contaC };
 }

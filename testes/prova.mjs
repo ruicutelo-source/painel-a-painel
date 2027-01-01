@@ -28,6 +28,8 @@ try {
   const pc = await J('__app.proj.pecas.length');
   // guardar com nome
   await M('nome'); await dorme(1); foto('2b-guardar'); await J(`(()=>{document.querySelector('#gNome').value='Móvel do João "çã" 100%';document.querySelector('[data-gd=este]').click()})()`); await dorme(1); diz(/Guardado como/.test(await J(`document.querySelector('#aviso').textContent`)), 'guardar com nome');
+  // calculadora
+  await clica('#bCalc'); await J(`[...'2000−16×3='].forEach(c=>[...document.querySelectorAll('.cT button')].find(b=>b.textContent===c).click())`); diz(await J(`document.querySelector('#cVisor').textContent`) === '1952', 'calculadora'); await dorme(1); foto('2c-calculadora'); sh('input keyevent 4'); await dorme(1); diz(await J(`document.querySelector('#calc').hidden`), 'botão voltar fecha a calculadora');
   // voltar do Android
   await clica('[data-ac=pecas]'); await dorme(1); sh('input keyevent 4'); await dorme(1); diz(await J(`!document.body.classList.contains('folha')`), 'botão voltar fecha a folha');
   // cópia automática ao sair
