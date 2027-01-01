@@ -1,14 +1,14 @@
 import { execSync, execFileSync } from 'node:child_process'; import fs from 'node:fs';
-const PK = 'pt.rui.painelapainel', adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), dorme = s => new Promise(r => setTimeout(r, s * 1000));
+const PK = 'pt.rui.painelapainel', adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7, timeout: 90000 }), sh = c => adb('shell', c), dorme = s => new Promise(r => setTimeout(r, s * 1000));
 let ws, n = 0, esp = new Map(), falhas = 0;
 const diz = (ok, t, x = '') => { console.log((ok ? 'OK    ' : 'FALHA ') + t, x); if (!ok) falhas++; };
 async function liga() {
   for (let i = 0; i < 40; i++) { try {
     const pid = sh(`pidof ${PK}`).trim(); adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid}`);
-    const l = await (await fetch('http://127.0.0.1:9222/json')).json(), p = l.find(x => x.url.includes('painel.local')); if (!p) throw 0;
-    ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
+    const l = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(6000) })).json(), p = l.find(x => x.url.includes('painel.local')); if (!p) throw 0;
+    ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; setTimeout(ko, 6000); });
     ws.onmessage = e => { const m = JSON.parse(e.data); if (esp.has(m.id)) { esp.get(m.id)(m); esp.delete(m.id); } };
-    for (let k = 0; k < 40; k++) { if (await J('!!window.__app')) return; await dorme(1); }
+    for (let k = 0; k < 40; k++) { if (await Promise.race([J('!!window.__app').catch(() => 0), dorme(8).then(() => { throw 0; })])) return; await dorme(1); }
   } catch { await dorme(2); } } throw new Error('não liguei à app');
 }
 const J = async x => { const id = ++n, r = await new Promise((ok, ko) => { esp.set(id, ok); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: x, returnByValue: true, awaitPromise: true } })); setTimeout(() => ko(new Error('sem resposta: ' + x.slice(0, 60))), 40000); }); if (r.result.exceptionDetails) throw new Error(x.slice(0, 80) + ' -> ' + JSON.stringify(r.result.exceptionDetails.exception?.description || '')); return r.result.result.value; };
@@ -43,7 +43,7 @@ try {
   await M('pdf'); await clica('[data-ex=pdf]'); await dorme(12); foto('4-pdf'); sh(`am start -n ${PK}/.Principal`); await dorme(2);
   await dorme(2); diz(/painelapainel/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity')), 'com o PDF aberto, o ícone volta à app');
   await M('csv'); await J(`(()=>{const i=document.querySelector('#nomeF');i.value='Orçamento João';i.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ex=csv]').click()})()`); await dorme(2); diz(/Orçamento João\.csv/.test(sh('ls "/sdcard/Download/Painel a Painel/"')), 'ficheiro com o nome escolhido');
-  const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências', '\n' + dl);
+  const dl = sh('ls -l "/sdcard/Download/Painel a Painel/"').trim(); diz(/\.pdf/.test(dl) && /\.csv/.test(dl) && /\.json/.test(dl), 'PDF, CSV e cópia em Transferências'); diz(/\(1\)\.dxf/.test(dl) && !/dxf \(/.test(dl), 'nomes repetidos mantêm a terminação');
   execSync(`adb pull "/sdcard/Download/Painel a Painel" saida/transferencias`);
   // apagar tudo o que há e repor a cópia
   sh(`pm clear ${PK}`); await abre(); diz(await J('Object.keys(__app.guarda.projetos).length') === 1, 'app limpa');

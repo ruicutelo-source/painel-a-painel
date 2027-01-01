@@ -128,7 +128,7 @@ public class Principal extends Activity {
         @JavascriptInterface public String ficheiro(String nome, String mime, String b64) {
             Uri u = null;
             try {
-                u = escreve(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, "Download/" + PASTA, nome, mime, Base64.decode(b64, Base64.DEFAULT));
+                u = escreve(MediaStore.Downloads.EXTERNAL_CONTENT_URI, null, "Download/" + PASTA, nome, tipoDoNome(nome), Base64.decode(b64, Base64.DEFAULT));
             } catch (Exception e) { Log.e(LOG, "ficheiro", e); return "Não consegui escrever na pasta Transferências."; }
             if ("application/pdf".equals(mime)) {
                 final Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -136,6 +136,12 @@ public class Principal extends Activity {
             }
             return "";
         }
+    }
+
+    /** O tipo que o Android associa à terminação: assim os nomes repetidos ficam «nome (1).dxf». */
+    private static String tipoDoNome(String nome) {
+        String t = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(nome.substring(nome.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+        return t == null ? "application/octet-stream" : t;
     }
 
     private Uri escreve(Uri onde, Uri velho, String pasta, String nome, String mime, byte[] dados) throws IOException {
