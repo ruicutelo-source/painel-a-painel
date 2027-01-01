@@ -51,7 +51,7 @@
       }
       cam.lookAt(alvo); cam.updateMatrixWorld(); luz.position.copy(cam.position).add(new THREE.Vector3(1, 2.5, 0.5)); cena.fog.near = dist * 1.3; cena.fog.far = dist * 3.6 + 4;
       chao.visible = !plana && Math.sin(elev) > 0.02 && !est.semChao;
-      rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poeFita(); poePegas(w, h);
+      rend.render(cena, cam); poeCotas(w, h); poeLinhas(w, h); poePegas(w, h); poeFita();
     }
     function poeCotas(w, h) {
       const lim = M.limites(est.pecas.filter(p => !p.oculta)), v = new THREE.Vector3();
@@ -124,17 +124,37 @@
     }
     /* fita métrica: desenho das medidas e escolha das pontas */
     const noPx = v => { const o = new THREE.Vector3(v[0] * K, v[1] * K, v[2] * K).project(cam); return { x: (o.x + 1) / 2 * casa.clientWidth, y: (1 - o.y) / 2 * casa.clientHeight, z: o.z }; };
+    let rotulos = []; // onde ficou cada número, para se poder tocar nele
     function poeFita() {
-      if (est.sep) return; const no = (t, at) => { const l = document.createElementNS(NS, t); for (const k in at) l.setAttribute(k, at[k]); linhas.append(l); return l; };
-      for (const m of est.medidas || []) {
-        const a = noPx(m.a), b = m.b && noPx(m.b); if (a.z > 1 || (b && b.z > 1)) continue; const cor = m.certo ? '#3fd98f' : '#ffd21f';
+      rotulos = []; if (est.sep || !(est.medidas || []).length) return; const no = (t, at) => { const l = document.createElementNS(NS, t); for (const k in at) l.setAttribute(k, at[k]); linhas.append(l); return l; };
+      const ecra = [], W = casa.clientWidth, H = casa.clientHeight;
+      est.medidas.forEach((m, k) => {
+        const a = noPx(m.a), b = m.b && noPx(m.b); if (a.z > 1 || (b && b.z > 1)) return; const cor = m.certo ? '#3fd98f' : '#ffd21f';
         if (b) {
-          for (const [c, g] of [['#1a1a1a', m.viva ? 8 : 6], [cor, m.viva ? 5 : 3.5]]) no('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: c, 'stroke-width': g, 'stroke-linecap': 'round' });
-          // traços nas pontas, como numa cota
-          const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / n * 9, ny = (b.x - a.x) / n * 9; for (const p of [a, b]) for (const [c, g] of [['#1a1a1a', 6], [cor, 3]]) no('line', { x1: p.x - nx, y1: p.y - ny, x2: p.x + nx, y2: p.y + ny, stroke: c, 'stroke-width': g, 'stroke-linecap': 'round' });
+          const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / n, uy = (b.y - a.y) / n, r = m.viva && n > 26 ? 9 : 0; // com a fita aberta, a linha pára na argola e deixa ver o canto
+          for (const [c, g] of [['#1a1a1a', 4], [cor, 2]]) no('line', { x1: a.x + ux * r, y1: a.y + uy * r, x2: b.x - ux * r, y2: b.y - uy * r, stroke: c, 'stroke-width': g });
+          if (!m.viva) for (const p of [a, b]) for (const [c, g] of [['#1a1a1a', 4], [cor, 2]]) no('line', { x1: p.x + uy * 8, y1: p.y - ux * 8, x2: p.x - uy * 8, y2: p.y + ux * 8, stroke: c, 'stroke-width': g });
+          ecra.push({ m, k, a, b, n, ux, uy, cor });
         }
-        if (m.viva) for (const p of b ? [a, b] : [a]) no('circle', { cx: p.x, cy: p.y, r: 8, fill: cor, stroke: '#1a1a1a', 'stroke-width': 2.5 });
-        if (b) { const s = m.viva ? 17 : 14, L = m.t.length * s * 0.58 + 12, x = Math.max(L / 2 + 2, Math.min(casa.clientWidth - L / 2 - 2, (a.x + b.x) / 2)), y = (a.y + b.y) / 2; no('rect', { x: x - L / 2, y: y - s * 0.75, width: L, height: s * 1.5, rx: 5, fill: cor, stroke: '#1a1a1a', 'stroke-width': 1.5 }); no('text', { x, y: y + s * 0.36, 'font-size': s, 'font-weight': 700, 'text-anchor': 'middle', fill: '#1a1a1a' }).textContent = m.t; }
+        // argola aberta com um ponto pequeno: vê-se o sítio exato de onde se mede
+        if (m.viva) for (const p of b ? [a, b] : [a]) { no('circle', { cx: p.x, cy: p.y, r: 9, stroke: '#1a1a1a', 'stroke-width': 4.5 }); no('circle', { cx: p.x, cy: p.y, r: 9, stroke: cor, 'stroke-width': 2.5 }); no('circle', { cx: p.x, cy: p.y, r: 1.8, fill: '#1a1a1a' }); }
+      });
+      // o número fica ao lado da fita, para fora do móvel, sem tapar pontas, setas nem outros números
+      const cr = casa.getBoundingClientRect(), setas = [...casa.querySelectorAll('.pega,.gira')].filter(d => !d.hidden).map(d => { const q = d.getBoundingClientRect(); return { x: q.left - cr.left + q.width / 2, y: q.top - cr.top + q.height / 2 }; }), pontas = ecra.flatMap(o => [o.a, o.b]);
+      const l = M.limites(est.pecas.filter(p => !p.oculta)), meio = l ? noPx(M.EIXOS.map(e => (l[e].min + l[e].max) / 2)) : { x: W / 2, y: H / 2 }, perto = (p, x, y, w, h, f) => Math.max(0, Math.abs(p.x - x) - w / 2) ** 2 + Math.max(0, Math.abs(p.y - y) - h / 2) ** 2 < f * f;
+      for (const o of ecra) {
+        const s = o.m.viva ? 17 : 14, w = o.m.t.length * s * 0.62 + 14, h = s * 1.5, mx = (o.a.x + o.b.x) / 2, my = (o.a.y + o.b.y) / 2, nx = -o.uy, ny = o.ux, base = o.n < 1.5 ? h : Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 15, fora = (mx - meio.x) * nx + (my - meio.y) * ny >= 0 ? 1 : -1; let bom = null;
+        for (const lado of [fora, -fora]) for (const mais of [0, 24, 48, 72]) {
+          const x = mx + nx * lado * (base + mais), y = my + ny * lado * (base + mais); let c = mais * 0.5 + (lado === fora ? 0 : 20);
+          if (x < w / 2 + 2 || x > W - w / 2 - 2 || y < 70 || y > H - 125) c += 400;
+          for (const p of pontas) if (perto(p, x, y, w, h, 13)) c += 90; for (const p of setas) if (perto(p, x, y, w, h, 24)) c += 90;
+          for (const q of rotulos) if (Math.abs(q.x - x) < (q.w + w) / 2 + 3 && Math.abs(q.y - y) < (q.h + h) / 2 + 3) c += 150;
+          for (const q of ecra) if (q !== o) for (const t of [0.15, 0.3, 0.5, 0.7, 0.85]) if (perto({ x: q.a.x + (q.b.x - q.a.x) * t, y: q.a.y + (q.b.y - q.a.y) * t }, x, y, w, h, 2)) { c += 30; break; }
+          if (!bom || c < bom.c) bom = { c, x, y };
+        }
+        const x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, bom.x)), y = bom.y; rotulos.push({ k: o.k, x, y, w, h });
+        no('line', { x1: mx, y1: my, x2: x, y2: y, stroke: '#1a1a1a', 'stroke-width': 1.2, 'stroke-dasharray': '3 3' });
+        no('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 5, fill: o.cor, stroke: '#1a1a1a', 'stroke-width': 1.5 }); no('text', { x, y: y + s * 0.36, 'font-size': s, 'font-weight': 700, 'text-anchor': 'middle', fill: '#1a1a1a' }).textContent = o.m.t;
       }
     }
     const cantosDe = p => { const c = M.centro(p), r = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const l of [-1, 1]) { const v = [c.x, c.y, c.z]; [['x', i], ['y', j], ['z', l]].forEach(([a, s]) => { const d = M.dirDe(p, a), t = s * M.tam(p, a) / 2; v[0] += d.x * t; v[1] += d.y * t; v[2] += d.z * t; }); r.push(v); } return r; };
@@ -313,7 +333,7 @@
         const eraPonta = pontaF; pontaF = null; if (dedos.size || cancela || longe > 12 || (eraPonta && longe > 6)) return;
         const r = c.getBoundingClientRect(), viva = (est.medidas || []).find(z => z.viva), meia = viva && !viva.b;
         // tocar na etiqueta de uma marca volta a pegar nela
-        const k = meia ? -1 : (est.medidas || []).findIndex(m => { if (m.viva || !m.b) return false; const a = noPx(m.a), b = noPx(m.b); return Math.abs((a.x + b.x) / 2 - (e.clientX - r.left)) < 24 && Math.abs((a.y + b.y) / 2 - (e.clientY - r.top)) < 15; });
+        const nr = meia ? null : rotulos.find(q => !est.medidas[q.k].viva && est.medidas[q.k].i >= 0 && Math.abs(q.x - (e.clientX - r.left)) < q.w / 2 + 8 && Math.abs(q.y - (e.clientY - r.top)) < q.h / 2 + 6), k = nr ? nr.k : -1;
         if (k >= 0) return aoFita('pega', est.medidas[k].i);
         return aoFita('toque', agarra(e, meia ? viva.a : null));
       }
