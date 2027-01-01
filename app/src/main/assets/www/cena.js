@@ -120,7 +120,7 @@
       for (const m of ordem) { if (m.q) faz(m.q, m); faz(m.p, m); }
       const diz = (como, t) => { const n = [...new Set(ms.filter(m => m.como === como).map(m => m.q ? m.q.nome : 'chão'))]; return n.length ? t + n.slice(0, 2).join(', ') + (n.length > 2 ? ' e mais ' + (n.length - 2) : '') : ''; };
       letreiro.textContent = [diz('encostado', 'Encostado: '), diz('chao', 'Assente no '), diz('alinhado', 'Alinhado: '), diz('centrado', 'Centrado com: ')].filter(Boolean).join(' · ');
-      letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 28 : 62) + 'px';
+      letreiro.classList.toggle('verde', ms.some(m => COR[m.como])); letreiro.style.top = (plana ? barra() + 28 : 62) + ((document.getElementById('mov') || {}).offsetHeight ? 46 : 0) + 'px';
     }
     /* fita métrica: desenho das medidas e escolha das pontas */
     const noPx = v => { const o = new THREE.Vector3(v[0] * K, v[1] * K, v[2] * K).project(cam); return { x: (o.x + 1) / 2 * casa.clientWidth, y: (1 - o.y) / 2 * casa.clientHeight, z: o.z }; };
