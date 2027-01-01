@@ -76,7 +76,7 @@ body.desenho #vistas,body.desenho #baixo{display:none}
 #abas button[aria-selected=true]{border-color:var(--ac);font-weight:700}
 #painel{flex:1;overflow-y:auto;padding:14px 14px 40px;min-height:0}
 @media(max-width:760px),(orientation:portrait){body.folha #corpo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 46%}#lado{border-left:0;border-top:1px solid var(--lin)}}
-@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 8px;font-size:14.5px;flex:none}#bMenu span{display:none}#topo .ic{width:38px}#topo #bProj{padding:0 2px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
+@media(max-width:480px){#desb button.fr svg{display:none}#desb .gr:nth-child(3){order:1}#desb [data-d=medidas],#desb [data-d=excluir]{order:2}#cena .gr button.fr{padding:0 8px}#desop select{max-width:150px}#topo button.tx{padding:0 8px;font-size:14.5px;flex:none}#bMenu span,#topo #bCalc{display:none}#topo .ic{width:38px}#topo #bProj{padding:0 2px}#cena button{padding:0 9px;font-size:14px}#cena #pilula{font-size:14px}}
 .fila{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.fila>*{flex:1}
 .med{display:grid;grid-template-columns:104px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:8px}
 .med button{padding:0;font-size:20px}.med input{text-align:center;font-weight:600;font-size:18px}
@@ -102,6 +102,11 @@ dialog::backdrop{background:#0008}
 .lst button{width:100%;text-align:start;margin-bottom:6px}
 #aviso{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#10282d;color:#fff;border:1px solid #5b8c95;padding:11px 16px;border-radius:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
 #bMenu{display:flex;align-items:center;gap:8px;flex:none;font-weight:600;padding:0 12px}#bMenu svg,#menuF svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}#bMenu[aria-expanded=true]{background:var(--pet);color:#fff}
+#bCalc{display:grid;place-items:center;padding:0}#bCalc svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#bCalc[aria-pressed=true]{background:var(--pet);color:#fff}
+#calc{position:fixed;right:10px;top:70px;z-index:18;width:min(280px,calc(100vw - 16px));background:var(--bg);border:1px solid var(--lin);border-radius:14px;box-shadow:0 8px 28px #0005;padding:0 10px 10px;user-select:none;-webkit-user-select:none}
+#cTopo{display:flex;align-items:center;justify-content:space-between;height:44px;padding-left:4px;cursor:move;touch-action:none}#cTopo button{border:0;background:none;font-size:18px;width:44px;padding:0;margin-right:-8px}
+#cConta{height:20px;text-align:right;color:var(--sub);font-size:15px;overflow:hidden;white-space:nowrap;padding:0 6px}#cVisor{font-size:30px;font-weight:600;text-align:right;line-height:40px;height:42px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:0 6px;margin-bottom:8px;user-select:text;-webkit-user-select:text}
+.cT{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cT button{min-height:50px;padding:0;font-size:21px;touch-action:manipulation}.cT .zero{grid-column:span 2}.cT .op{background:color-mix(in srgb,#2f8fd8 20%,var(--bg));font-size:25px}.cT .fn{color:var(--sub)}
 #tapa{position:fixed;inset:0;z-index:19;background:#0003}
 #menuF{position:fixed;left:8px;top:60px;z-index:20;width:min(330px,calc(100vw - 16px));max-height:calc(100dvh - 70px);overflow-y:auto;background:var(--bg);border:1px solid var(--lin);border-radius:12px;box-shadow:0 8px 28px #0005;padding:6px}
 #menuF button{width:100%;display:flex;align-items:center;gap:13px;min-height:48px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:start;font-size:16px}#menuF button:active{background:var(--campo)}#menuF button b{margin-left:auto;font-size:22px;font-weight:400;transition:transform .15s}#menuF [aria-expanded=true]{background:var(--campo);font-weight:700}#menuF [aria-expanded=true] b{transform:rotate(90deg)}#menuF .sb{padding-left:47px;min-height:44px;font-size:15px}#menuF .mau{color:var(--mau)}#menuF hr{border:0;border-top:1px solid var(--lin);margin:5px 8px}#menuF p{margin:6px 12px 4px}
@@ -110,10 +115,12 @@ body.rolando #aviso{bottom:auto;top:130px}
 <header id="topo">
   <button id="bMenu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
   <button id="bProj" title="Abrir outro móvel">Painel a Painel</button>
+  <button class="ic" id="bCalc" aria-label="Calculadora" title="Calculadora" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01"/></svg></button>
   <button class="ic" id="bDes" aria-label="Anular" title="Anular">↶</button>
   <button class="ic" id="bRef" aria-label="Refazer" title="Refazer">↷</button>
   <button class="p tx" id="bNovo">+ Móvel</button>
 </header>
+<section id="calc" aria-label="Calculadora" hidden><div id="cTopo"><b>Calculadora</b><button id="cFecha" aria-label="Fechar">✕</button></div><div id="cConta"></div><div id="cVisor" aria-live="polite">0</div><div class="cT"><button class="fn">C</button><button class="fn">⌫</button><button class="fn">%</button><button class="op">÷</button><button>7</button><button>8</button><button>9</button><button class="op">×</button><button>4</button><button>5</button><button>6</button><button class="op">−</button><button>1</button><button>2</button><button>3</button><button class="op">+</button><button class="zero">0</button><button>,</button><button class="p">=</button></div></section>
 <div id="tapa" hidden></div>
 <nav id="menuF" aria-label="Menu" hidden></nav>
 <main id="corpo">

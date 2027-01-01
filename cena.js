@@ -180,7 +180,7 @@
         m.castShadow = !clara && !plana; m.receiveShadow = !plana; m.userData.id = p.id; m.userData.passa = clara || p.id === '_traco'; if (plana && sel) m.renderOrder = 2; grupo.add(m); malhas.push(m);
       }
       { const a = Math.max(lim.x.tam || 1, lim.y.tam || 1, lim.z.tam || 1) * K, c = sol.shadow.camera; sol.target.position.set(meio.x * K, meio.y * K, meio.z * K); sol.position.copy(sol.target.position).add(new THREE.Vector3(1.25, 1.5, 0.55).multiplyScalar(a * 1.6)); c.left = c.bottom = -a * 1.5; c.right = c.top = a * 1.5; c.near = 0.01; c.far = a * 7; c.updateProjectionMatrix(); }
-      desenha();
+      desenha(); requestAnimationFrame(() => requestAnimationFrame(desenha)); // segunda passagem: em alguns aparelhos a sombra chega com um quadro de atraso
     }
     function enquadra() {
       const lim = M.limites(est.pecas) || { x: { min: 0, max: 800, tam: 800 }, y: { min: 0, max: 800, tam: 800 }, z: { min: 0, max: 400, tam: 400 } };
