@@ -215,6 +215,7 @@
   function acertaFita(i) { const f = mv.fitas[i], v = M.leNumero($('#mvF' + i).value); if (!(v >= 0 && v <= 20000)) return diz('Escreva uma medida em milímetros.'); moveNum(f.i, (v - f.v) * f.s); }
   $('#mov').onclick = () => { if (ferragem()) fazFerr('f-pos'); else if (!antesArrasto) abreMover(); };
   /* ---------- ferragens ---------- */
+  const p0 = f => { const p = proj.pecas.find(q => q.id === f.p); return p && p.abre !== 'cima'; };
   const ferragem = () => fsel && (proj.ferr || []).find(f => f.id === fsel), dona = f => proj.pecas.find(p => p.id === f.p);
   const textoOnde = f => { const p = dona(f), li = G.solto(G.item(f.k), f); return G.onde(f, p).map((o, i) => !li[i] ? '' : o.meio ? 'ao meio' : M.mostra(Math.min(o.ini, o.fim)) + ' mm ' + o.lados[o.ini <= o.fim ? 0 : 1]).filter(Boolean).join(' · ') || 'no sítio'; };
   function abreFerr(ver) {
@@ -236,20 +237,29 @@
   $('#ferrag').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.gf) { fg.fam = d.gf; if (fg.k && G.item(fg.k).fam !== d.gf) { fg.k = null; fg.m = ''; } return mostraCena(); }
-    if (d.gk) { const i = G.item(d.gk), ant = fg.k && G.item(fg.k); fg.k = d.gk; if (!ant || !i.ms.some(x => x[0] === fg.m) || i.onde === 'gaveta') fg.m = i.onde === 'gaveta' ? '' : i.d || i.ms[0][0]; fsel = null; return mostraCena(); }
+    if (d.gk) { const i = G.item(d.gk), ant = fg.k && G.item(fg.k); fg.k = d.gk; if (!ant || !i.ms.some(x => x[0] === fg.m) || i.onde === 'gaveta') fg.m = i.onde === 'gaveta' ? '' : i.d || i.ms[0][0]; fsel = null; if (poeNoAlvo()) return; return mostraCena(); }
     if (d.ga) { fg.ac = d.ga; const f = ferragem(); if (f && f.k === fg.k && G.temAcab(G.item(f.k))) return muda(() => { proj.ferr = proj.ferr.map(x => x.id === fsel ? { ...x, ac: d.ga } : x); }); return mostraCena(); }
-    if ('gm' in d) { fg.m = d.gm; return mostraCena(); }
+    if ('gm' in d) { fg.m = d.gm; if (poeNoAlvo()) return; return mostraCena(); }
     if ('gc' in d) { abreFerr(false); return abreFolha('custos'); }
     if ('gx' in d) { fsel = null; muda(() => { delete proj.ferr; }); return diz('Ferragens retiradas. Pode anular com ↶.'); }
     if ('gt' in d) { const r = G.emTodos(fg.k, fg.m, fg.ac, proj, F.furacao); if (r.erro) return diz(r.erro); fsel = null; muda(() => G.aplica(proj, r)); diz((r.n === 1 ? 'Posta em 1 sítio.' : 'Postas em ' + r.n + ' sítios.') + (r.erros.length ? ' ' + r.erros.length + ' ficaram de fora: ' + r.erros[0] : '') + (r.mexe.some(x => x.funcao) ? ' As prateleiras passaram a móveis.' : r.mexe.length ? ' Acertei a largura das gavetas à folga da corrediça.' : ''), 7000); }
   };
+  // quem abriu as ferragens a partir de uma porta ou gaveta escolhida não precisa de lhe tocar outra vez
+  function poeNoAlvo() {
+    const p = fgDe && proj.pecas.find(q => q.id === fgDe.sel), it = fg && fg.k && G.item(fg.k); if (!p || !it || !(it.onde === 'porta' && !p.grupo || it.onde === 'gaveta' && p.grupo)) return false;
+    const r = G.colocaEm(fg.k, fg.m, fg.ac, p.id, proj, F.furacao); if (r.erro) { diz(r.erro, 6500); return false; }
+    poeResultado(r); return true;
+  }
+  function poeResultado(r) {
+    fsel = r.novas.length ? r.novas[0].id : null; if (fgDe && fsel && G.item(r.novas[0].k).onde === 'porta') fgDe = { sel: r.novas[0].p, juntos: null };
+    muda(() => { const ids = new Set((r.mexe || []).filter(z => z.orla).map(z => z.id)); G.aplica(proj, r); proj.pecas.forEach(z => { if (ids.has(z.id)) acertaOrla(z); }); }); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true;
+  }
   function tocaFerr(q, x) {
     if (q === 'pega') { elAviso.hidden = true; fsel = x; sel = null; juntos = null; marca = null; if (fita) abreFita(false); return redesenha(); }
     if (q === 'toque') {
       if (!fg) return; if (!x.l.length && !(fg.k && ['entre', 'base'].includes(G.item(fg.k).onde))) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
       const r = G.coloca(fg.k, fg.m, fg.ac, x.l, x.d, proj, F.furacao, x.o); if (r.erro) { if (!x.l.length) { fsel = null; mostraCena(); } return diz(r.erro, 6500); }
-      fsel = r.novas.length ? r.novas[0].id : null;
-      muda(() => { const ids = new Set((r.mexe || []).filter(z => z.orla).map(z => z.id)); G.aplica(proj, r); proj.pecas.forEach(z => { if (ids.has(z.id)) acertaOrla(z); }); }); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
+      return poeResultado(r);
     }
     const f = ferragem(); if (!f) return;
     if (q === 'mover') { if (!antesF) antesF = proj.ferr; proj.ferr = antesF; const w = G.naFace(dona(f), x); G.move(proj, fsel, w.u, w.v, iman ? 5 : 1); return mostraCena(true); }
@@ -264,6 +274,7 @@
     if (k === 'f-dup') { const nv = { ...f, id: 'f' + novoId() }, q = G.lugar(f, p), a = (f.r ? p.l : p.c) > 400 ? 120 : 50; muda(() => { const u = f.r ? q.u : q.u + (q.u + a * 2 > p.c ? -a : a), v = f.r ? q.v + (q.v + a * 2 > p.l ? -a : a) : q.v; proj.ferr = [...proj.ferr, G.pousa(nv, p, u, v)]; fsel = nv.id; }); return diz('Cópia feita. Arraste-a para o sítio.'); }
     if (k === 'f-igual') { const r = G.igual(proj, f.id); if (!r.n) return diz(r.nao ? 'Nas outras não cabe.' : 'Não há outras iguais a esta.'); muda(() => G.aplica(proj, r)); return diz('Posto no mesmo sítio em mais ' + r.n + '.' + (r.nao ? ' Em ' + r.nao + ' não cabia.' : '')); }
     if (k === 'f-troca') { fgUlt = { fam: it.fam, k: f.k, m: it.onde === 'gaveta' ? '' : f.m, ac: f.ac || fgUlt.ac }; const s = fsel; abreFerr(true); fsel = s; return mostraCena(); }
+    if (k === 'f-lado') { const r = G.colocaEm(f.k, f.m, f.ac, p.id, proj, F.furacao, (p.abre || 'esq') === 'esq' ? 'dir' : 'esq'); if (r.erro) return diz(r.erro); return poeResultado(r); }
     if (k === 'f-pos') {
       const li = G.solto(it, f), o = G.onde(f, p); if (!li[0] && !li[1]) return diz('Esta ferragem ocupa o lado todo: não muda de sítio.');
       abre(`<h2>Posição</h2><p class="sub">${esc(G.nome(f, 0).replace(/ a 0 mm/, ''))}, em «${esc(p.nome)}». Distâncias ao centro da ferragem, em mm.</p>${o.map((x, i) => li[i] ? `<div class="g2">${[x.ini, x.fim].map((v, j) => `<label class="c">${x.lados[j].replace(/^./, c => c.toUpperCase())}<input data-fp="${i}${j}" data-o="${M.mostra(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${M.mostra(v)}"></label>`).join('')}</div>` : '').join('')}${it.copo ? '<p class="sub">A distância do copo à borda muda-se em Furos.</p>' : ''}<div class="fila"><button data-fecha>Cancelar</button><button class="p" data-fpok="1">Aplicar</button></div>`);
@@ -302,7 +313,10 @@
   }
   // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
   const abreFolha = a => { aba = a; document.body.classList.add('folha'); redesenha(); $('#painel').scrollTop = 0; }, fechaFolha = () => { document.body.classList.remove('folha'); mostraCena(); };
+  // dedo demorado: nada de selecionar texto nem abrir o menu de copiar, a não ser nas caixas de escrever
+  for (const ev of ['selectstart', 'contextmenu']) document.addEventListener(ev, e => { const t = e.target.nodeType === 1 ? e.target : e.target.parentElement; if (!t || !t.closest('input,textarea')) e.preventDefault(); });
   const ICO = {
+    'f-lado': 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
     porta: 'M5 3h14v18H5zM8 12h.01M19 7h2M19 17h2', gaveta: 'M3 6h18v12H3zM9 12h6', pdob: 'M4 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 7.500h4v3h-4M16 4h4v10h-4z', pcor: 'M3 8h18v4H3zM6 12v4h15v-4',
     ferragens: 'M3 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 7.500h4v3h-4M15 4h6v10h-6zM18 7h.01M18 11h.01M4 19h13M6 19v-2M15 19v-2', 'f-apaga': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7', 'f-tudo': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'f-pos': 'M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500', 'f-roda': 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', 'f-dup': 'M8 8h12v12H8zM16 8V4H4v12h4', 'f-igual': 'M4 4h6v16H4zM14 4h6v16h-6zM8 9v6M16 9v6', 'f-troca': 'M4 8h14l-4-4M20 16H6l4 4', 'f-larga': 'M6 6l12 12M18 6L6 18', 'f-fecha': 'M6 6l12 12M18 6L6 18',
     mais: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v8M8 12h8', ver: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', voltar: 'M15 5l-7 7 7 7', biblioteca: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500',
@@ -317,7 +331,7 @@
     if (fita) { const bt = (k, t, c) => `<button data-ac="${k}"${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`, n = marcasMundo(proj.pecas).length; a.classList.add('calmo'); a.dataset.com = 'fita'; a.innerHTML = (fita.b ? bt('ft-marca', 'Marcar', 'cheio') + bt('ft-exato', 'Medida exata') : '') + (fita.i >= 0 ? bt('ft-tira', 'Apagar marca', 'mau') : fita.a ? bt('ft-limpa', 'Medir outra') : '') + (n && !fita.a ? bt('ft-todas', 'Apagar marcas', 'mau') : '') + bt('ft-fecha', 'Fechar fita'); return; }
     if (fg || ferragem()) { // ferragem escolhida, ou tabuleiro aberto
       const bt = (k, t, c) => `<button data-ac="${k}"${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`, f = ferragem(), it = f && G.item(f.k), nI = f ? proj.ferr.filter(x => x.p === f.p && x.k === f.k).length : 0, y = a.scrollLeft; a.classList.add('calmo'); a.dataset.com = 'ferr';
-      a.innerHTML = (f ? bt('f-apaga', f.g ? 'Excluir par' : 'Excluir', 'mau') + (nI > 1 && !f.g ? bt('f-tudo', 'Excluir as ' + nI, 'mau') : '') + bt('f-pos', 'Posição', 'cheio') + (['frente', 'livre'].includes(it.onde) && !it.perfil ? bt('f-roda', 'Rodar 90°') + bt('f-dup', 'Duplicar') : '') + (it.fam === 'Puxadores' && it.onde === 'frente' ? bt('f-igual', 'Igual nas outras') : '') + (fg ? '' : bt('f-troca', 'Trocar')) + bt('f-larga', 'Largar') : '') + (fg ? bt('f-fecha', 'Fechar ferragens') : ''); a.scrollLeft = y; return;
+      a.innerHTML = (f ? bt('f-apaga', f.g ? 'Excluir par' : 'Excluir', 'mau') + (nI > 1 && !f.g ? bt('f-tudo', 'Excluir as ' + nI, 'mau') : '') + (it.fam === 'Dobradiças' && p0(f) ? bt('f-lado', 'Outro lado', 'cheio') : '') + bt('f-pos', 'Posição', 'cheio') + (['frente', 'livre'].includes(it.onde) && !it.perfil ? bt('f-roda', 'Rodar 90°') + bt('f-dup', 'Duplicar') : '') + (it.fam === 'Puxadores' && it.onde === 'frente' ? bt('f-igual', 'Igual nas outras') : '') + (fg ? '' : bt('f-troca', 'Trocar')) + bt('f-larga', 'Largar') : '') + (fg ? bt('f-fecha', 'Fechar ferragens') : ''); a.scrollLeft = y; return;
     }
     // sem nada escolhido só há três botões; cada um abre as suas ferramentas
     a.classList.toggle('calmo', !p && !varios);
@@ -326,7 +340,7 @@
     const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n > 1 && n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
     a.dataset.com = p ? 'sim' : 'nao';
     a.innerHTML = p
-      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + (p.grupo ? b('pcor', 'Corrediças') : n === 1 && p.tipo === 'frontal' && p.funcao !== 'costas' ? b('pdob', 'Dobradiças') : '') + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
+      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + (p.grupo ? b('pcor', 'Corrediças') : n === 1 && (p.tipo === 'frontal' || p.funcao === 'porta') && p.funcao !== 'costas' ? b('pdob', 'Dobradiças') : '') + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
       : des ? b('painel', 'Painel') + b('porta', 'Porta') + b('gaveta', 'Gaveta') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') + b('ferragens', 'Ferragens') : '')
       : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('porta', 'Porta') + b('gaveta', 'Gaveta') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
@@ -373,7 +387,7 @@
     if (k === 'biblioteca') { menu = null; poeAcoes(); return abreBiblioteca(); }
     if (k !== 'dentro' && k !== 'separar') menu = null;
     if (k === 'porta' || k === 'gaveta') return abrePorta(k === 'gaveta');
-    if (k === 'pdob' || k === 'pcor') { const de = { sel, juntos }; fgUlt = { ...fgUlt, fam: k === 'pdob' ? 'Dobradiças' : 'Corrediças', k: k === 'pdob' ? 'dob-reta' : 'cor-esf', m: k === 'pdob' ? 'am' : '' }; abreFerr(true); fgDe = de; return; }
+    if (k === 'pdob' || k === 'pcor') { const de = { sel, juntos }; fgUlt = { ...fgUlt, fam: k === 'pdob' ? 'Dobradiças' : 'Corrediças', k: k === 'pdob' ? 'dob-reta' : 'cor-esf', m: k === 'pdob' ? 'am' : '' }; abreFerr(true); fgDe = de; poeNoAlvo(); return; }
     if (k === 'desenhar') return abreDesenho();
     if (k === 'painel') { poeAcoes(); return ACOES.novoPainel(); }
     if (k === 'dentro') { dentro = !dentro; return mostraCena(); }
@@ -634,7 +648,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 11.2 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 11.3 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

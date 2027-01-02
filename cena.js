@@ -266,7 +266,7 @@
         const t = ['x', 'y', 'z'].map(a => M.tam(p, a) * K), sel = p.id === est.sel;
         const clara = est.dentro && (p.funcao === 'porta' || p.funcao === 'frente') && !sel, raioX = !!plana && !sel; // a desenhar, vê-se através dos painéis
         const g = new THREE.BoxGeometry(...t), tipoG = p.id !== '_traco' && est.grao ? est.grao(p) : null; if (tipoG) vesteUV(g, t, ['x', 'y', 'z'].indexOf(M.eixoDe(p, p.veioL ? 'l' : 'c')));
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: est.pintar && p.id !== '_traco' ? (est.cor(p) || '#ddccaa') : sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? 0.12 : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: est.pintar && p.id !== '_traco' ? (est.cor(p) || '#ddccaa') : sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? (est.mao || est.fsel ? 0.4 : 0.12) : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
         m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ fog: false, color: est.pintar && (sel || varios.has(p.id)) ? '#1479d6' : maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
         const f = (est.sep || 0) / 100 * 0.9;
         ['x', 'y', 'z'].forEach((a, i) => { const c = p[a] + M.tam(p, a) / 2; m.position[a] = (c + (c - meio[a]) * f + (p.funcao === 'costas' && a === 'z' ? -250 * f : 0)) * K; });
@@ -375,7 +375,7 @@
       }
       if (arrF) { arrF = null; aoFerr('larga', longe > 6 && !cancela); return; }
       if (est.mao || (!dedos.size && !traco && !cancela && !demorou && longe <= 12 && !est.multi && !est.pintar)) {
-        const so = !dedos.size && !cancela && longe <= 12, f = so && pertoF(e, est.mao ? 14 : 6, est.mao && est.mao.serve); if (f) { if (arr) { arr = null; aoLargar(false); } return aoFerr('pega', f); }
+        const so = !dedos.size && !cancela && longe <= (est.mao ? 26 : 12), f = so && pertoF(e, est.mao ? 14 : 6, est.mao && est.mao.serve); if (f) { if (arr) { arr = null; aoLargar(false); } return aoFerr('pega', f); }
         if (est.mao) { if (!so) return; raioEm(e.clientX, e.clientY); const vis = new Set(), l = []; for (const h of raio.intersectObjects(malhas)) { const id = h.object.userData.id; if (!vis.has(id)) { vis.add(id); l.push({ p: id, v: { x: h.point.x / K, y: h.point.y / K, z: h.point.z / K } }); } } const d = raio.ray.direction; return aoFerr('toque', { l, d: { x: d.x, y: d.y, z: d.z }, o: { x: raio.ray.origin.x / K, y: raio.ray.origin.y / K, z: raio.ray.origin.z / K } }); }
       }
       if (traco) {

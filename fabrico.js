@@ -153,6 +153,13 @@
     for (const f of ferr) furos.push(...G.furos(f, proj.pecas.find(p => p.id === f.p)));
     const lst = ferr.length ? G.lista(proj) : {}; for (const k in lst) conta(k, lst[k]);
 
+    // portas viradas para o lado ou inclinadas: copos onde estão as dobradiças; os calços marcam-se na obra
+    for (const p of proj.pecas.filter(q => q.funcao === 'porta' && (q.tipo !== 'frontal' || M.inclinado(q)))) {
+      const fs = postas(p, i => i.fam === 'Dobradiças' && i.copo); if (!fs.length) continue;
+      for (const f of fs) { const q = G.lugar(f, p); furos.push({ peca: p.id, face: f.face, u: r1(q.u), v: r1(q.v), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' }); }
+      avisos.push('«' + p.nome + '» não está de frente: marquei os copos na porta, mas os calços marcam-se na obra.');
+    }
+
     // Dobradiças de copo 35 mm
     for (const p of proj.pecas.filter(q => q.funcao === 'porta' && q.tipo === 'frontal' && !M.inclinado(q))) {
       const esq = p.abre !== 'dir', borda = esq ? p.x : p.x + p.l;
