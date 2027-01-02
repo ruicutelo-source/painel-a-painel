@@ -30,7 +30,7 @@
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, iman = true, juntos = null, varios = false, menu = null, dentro = false, sep = 0;
   let rolo = false, grupoRolo = 'Melamina';
-  let fg = null, fsel = null, antesF = null, fgUlt = { fam: 'Puxadores', k: null, m: '', ac: 'Inox' }; // fg: tabuleiro das ferragens aberto; fsel: ferragem escolhida no móvel
+  let fg = null, fsel = null, antesF = null, fgUlt = { fam: 'Portas e gavetas', k: null, m: '', ac: 'Inox' }; // fg: tabuleiro das ferragens aberto; fsel: ferragem escolhida no móvel
   let passado = [], futuro = [], antesArrasto = null;
   let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
@@ -230,7 +230,7 @@
         + (it && it.fam === fg.fam ? `<div class="op">${G.TODOS[it.onde] ? `<button class="p" data-gt>Pôr em ${{ frente: 'todas', porta: 'todas as portas', gaveta: 'todas as gavetas', prateleira: 'todas as prateleiras' }[it.onde]}</button><i></i>` : ''}${(it.onde === 'gaveta' ? [['', 'Automática']] : []).concat(it.ms).map(([k, x]) => it.ms.length > 1 ? `<button data-gm="${k}" aria-pressed="${k === fg.m}">${esc(x)}</button>` : '').join('')}${G.temAcab(it) ? '<i></i>' + Object.entries(G.AC).map(([a, c]) => `<button data-ga="${a}" aria-pressed="${a === fg.ac}"><span class="bola" style="background:${c}"></span>${a}</button>`).join('') : ''}</div><p><b>${DICAF[it.onde]}</b> ${esc(it.nota || '')}</p>` : '<p>Escolha uma ferragem e depois toque no móvel, no sítio onde a quer.</p>'));
     if (t.querySelector('.am')) t.querySelector('.am').scrollLeft = y; t.querySelector('.ab').scrollLeft = ya;
   }
-  const DICAF = { frente: 'Toque na porta (em cima, ao meio ou em baixo) ou na gaveta.', porta: 'Toque na porta.', gaveta: 'Toque na gaveta.', fundo: 'Toque no móvel: vão para os cantos.', prateleira: 'Toque na prateleira.', debaixo: 'Toque na prateleira ou no tampo.', entre: 'Toque dentro do vão.', base: 'Toque dentro do vão.', naGaveta: 'Toque na gaveta.', levanta: 'Toque na porta.', parede: 'Toque no móvel: vão para os cantos de trás.', correr: 'Toque no móvel.', livre: 'Toque no sítio exato.' };
+  const DICAF = { frente: 'Toque na porta (em cima, ao meio ou em baixo) ou na gaveta.', porta: 'Toque na porta, ou no painel que vai servir de porta, do lado das dobradiças.', painel: 'Toque no vão aberto.', gaveta: 'Toque na gaveta.', fundo: 'Toque no móvel: vão para os cantos.', prateleira: 'Toque na prateleira.', debaixo: 'Toque na prateleira ou no tampo.', entre: 'Toque dentro do vão.', base: 'Toque dentro do vão.', naGaveta: 'Toque na gaveta.', levanta: 'Toque na porta, ou no painel que vai servir de porta.', parede: 'Toque no móvel: vão para os cantos de trás.', correr: 'Toque no móvel.', livre: 'Toque no sítio exato.' };
   $('#ferrag').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.gf) { fg.fam = d.gf; if (fg.k && G.item(fg.k).fam !== d.gf) { fg.k = null; fg.m = ''; } return mostraCena(); }
@@ -244,9 +244,10 @@
   function tocaFerr(q, x) {
     if (q === 'pega') { elAviso.hidden = true; fsel = x; sel = null; juntos = null; marca = null; if (fita) abreFita(false); return redesenha(); }
     if (q === 'toque') {
-      if (!fg) return; if (!x.l.length) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
-      const r = G.coloca(fg.k, fg.m, fg.ac, x.l, x.d, proj, F.furacao); if (r.erro) return diz(r.erro, 6500);
-      fsel = r.novas[0].id; muda(() => G.aplica(proj, r)); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
+      if (!fg) return; if (!x.l.length && !(fg.k && ['entre', 'base', 'painel'].includes(G.item(fg.k).onde))) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
+      const r = G.coloca(fg.k, fg.m, fg.ac, x.l, x.d, proj, F.furacao, x.o); if (r.erro) { if (!x.l.length) { fsel = null; mostraCena(); } return diz(r.erro, 6500); }
+      fsel = r.novas.length ? r.novas[0].id : null;
+      muda(() => { const ids = new Set([...(r.pecas || []), ...(r.mexe || []).filter(z => z.orla)].map(z => z.id)); if (r.pecas && r.pecas.some(z => z.mat === 'costas')) { const c = emCru(3); r.pecas.forEach(z => { if (z.mat === 'costas') z.mat = c; }); } G.aplica(proj, r); proj.pecas.forEach(z => { if (ids.has(z.id)) acertaOrla(z); }); }); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
     }
     const f = ferragem(); if (!f) return;
     if (q === 'mover') { if (!antesF) antesF = proj.ferr; proj.ferr = antesF; const w = G.naFace(dona(f), x); G.move(proj, fsel, w.u, w.v, iman ? 5 : 1); return mostraCena(true); }
@@ -628,7 +629,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 11 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 11.1 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

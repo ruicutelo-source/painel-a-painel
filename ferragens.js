@@ -25,7 +25,16 @@
 
   const PX = [96, 128, 160, 192, 224, 320, 480];
   const I = (k, fam, nome, onde, o) => ({ k, fam, nome, onde, ...o });
+  const MAD = '#d9bd8c', quadro = [b(0, 0, -30, 300, 400, 4, '#8f7a55'), b(-142, 0, -15, 16, 400, 30, MAD), b(142, 0, -15, 16, 400, 30, MAD), b(0, 192, -15, 300, 16, 30, MAD), b(0, -192, -15, 300, 16, 30, MAD)];
+  const ALT = [['tudo', 'A toda a altura'], ['vao', 'Só neste vão']];
   const ITENS = [
+    /* Painéis que se inserem já à medida do vão */
+    I('porta-1', 'Portas e gavetas', 'Porta', 'painel', { nota: 'Toque mais para o lado onde quer as dobradiças. Tapa as laterais.', ms: ALT, d: 'tudo', n: 1, forma: () => [...quadro, b(60, 0, 8, 180, 396, 12, MAD)] }),
+    I('porta-2', 'Portas e gavetas', 'Duas portas', 'painel', { nota: 'Tapam as laterais e abrem uma para cada lado.', ms: ALT, d: 'tudo', n: 2, forma: () => [...quadro, b(-75, 0, 8, 146, 396, 12, MAD), b(75, 0, 8, 146, 396, 12, MAD)] }),
+    I('porta-m1', 'Portas e gavetas', 'Porta metida', 'painel', { nota: 'Fica entre as laterais, à face. Toque mais para o lado das dobradiças.', ms: ALT, d: 'tudo', n: 1, metida: 1, forma: () => [...quadro, b(0, 0, -6, 262, 362, 12, '#c9a66b')] }),
+    I('porta-m2', 'Portas e gavetas', 'Duas metidas', 'painel', { nota: 'Ficam entre as laterais, à face.', ms: ALT, d: 'tudo', n: 2, metida: 1, forma: () => [...quadro, b(-66, 0, -6, 129, 362, 12, '#c9a66b'), b(66, 0, -6, 129, 362, 12, '#c9a66b')] }),
+    I('gavetas', 'Portas e gavetas', 'Gavetas', 'painel', { nota: 'Com frente e caixa completa. Enchem o vão onde tocar.', ms: [1, 2, 3, 4, 5].map(v => [String(v), v === 1 ? '1 gaveta' : v + ' gavetas']), d: '2', gav: 1, forma: () => [...quadro, ...[-1, 0, 1].map(i => b(0, i * 132, 8, 296, 126, 12, MAD)), ...[-1, 0, 1].map(i => b(0, i * 132, 18, 70, 8, 8))] }),
+
     /* Puxadores: m = distância entre furos */
     I('pux-barra', 'Puxadores', 'Barra redonda Ø12', 'frente', { ms: mm(PX), d: '160', cc: 1, comp: m => m + 60, forma: m => asa(12, 35, 60, true)(m) }),
     I('pux-asa', 'Puxadores', 'Asa em D', 'frente', { ms: mm(PX.slice(0, 6)), d: '160', cc: 1, comp: m => m + 14, forma: m => asa(10, 37, 14)(m) }),
@@ -153,8 +162,14 @@
   let conta1 = 0; const nid = () => 'f' + Date.now().toString(36) + (conta1++).toString(36) + Math.random().toString(36).slice(2, 5);
   const novo = (it, m, ac, p, face, u, v, mais) => pousa({ id: nid(), k: it.k, m, ...(temAcab(it) ? { ac } : {}), p: p.id, face, r: 0, ...mais }, p, u, v);
   const donos = (proj, ids, fam) => (proj.ferr || []).filter(f => ids.includes(f.p) && (item(f.k) || {}).fam === fam).map(f => f.id);
-  const laterais = (proj, p) => { const b = s => proj.pecas.filter(q => q.tipo === 'lateral' && fixo(q) && !M.inclinado(q) && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - (s < 0 ? p.x : p.x + p.l)) <= 25).sort((a, c) => max(c, 'y') - max(a, 'y'))[0]; return [b(-1), b(1)]; };
+  const laterais = (proj, p) => { const b = s => proj.pecas.filter(q => q.tipo === 'lateral' && fixo(q) && !M.inclinado(q) && (Math.abs(max(q, 'z') - p.z) <= 3 || Math.abs(max(q, 'z') - p.z - p.e) <= 3) && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - (s < 0 ? p.x : p.x + p.l)) <= 25).sort((a, c) => max(c, 'y') - max(a, 'y'))[0]; return [b(-1), b(1)]; };
 
+  // um painel da frente, desenhado à mão, pode servir de porta: passa a sê-lo quando leva a dobradiça
+  const daFrente = (proj, p) => { if (p.tipo !== 'frontal' || p.grupo || p.funcao === 'costas' || M.inclinado(p) || p.c < 150 || p.l < 100) return false; const ls = proj.pecas.filter(q => q.tipo === 'lateral' && fixo(q)); return !ls.length || p.z + p.e / 2 > (Math.min(...ls.map(q => q.z)) + Math.max(...ls.map(q => max(q, 'z')))) / 2; };
+  function viraPorta(proj, t) {
+    const p = t.p; if (p.funcao === 'porta' && p.tipo === 'frontal') return { p }; if (!daFrente(proj, p)) return { erro: 'Toque no painel que tapa a frente do móvel. Se ainda não tem porta, insira-a em «Portas e gavetas», no início desta lista.' };
+    const mexe = { id: p.id, funcao: 'porta', abre: t.v && naFace(p, t.v).v > p.l / 2 ? 'dir' : 'esq', orla: { c1: true, c2: true, l1: true, l2: true } }; return { p: { ...p, ...mexe }, mexe };
+  }
   const REGRAS = {
     frente(it, o) {
       const { proj, t, m, ac } = o, p = t.p, L = it.comp ? it.comp(num(m)) : 0, q = naFace(p, t.v), tira = donos(proj, [p.id], 'Puxadores');
@@ -168,17 +183,46 @@
       const onde = o.zona || (q.u > p.c * 2 / 3 ? 'cima' : q.u < p.c / 3 ? 'baixo' : 'meio'), bord = Math.min(50 + L / 2, p.c / 2), v = p.abre === 'dir' ? 45 : p.l - 45;
       return { tira, novas: [novo(it, m, ac, p, 'A', onde === 'cima' ? p.c - bord : onde === 'baixo' ? bord : typeof onde === 'number' ? onde : p.c / 2, p.l < 100 ? p.l / 2 : v)] };
     },
+    painel(it, o) { // portas e gavetas já à medida
+      const { proj, m, pt, t } = o; if (t && (t.p.funcao === 'porta' || t.p.funcao === 'frente')) return { erro: 'Aí já está «' + t.p.nome + '». Toque num vão aberto, ou exclua-a primeiro.' };
+      const g = vao(proj, pt); if (g.erro) return g; const L = [g.esq, g.dir], md = g.esq.modulo || 1, e = g.esq.e, la = q => q.tipo === 'lateral' && fixo(q) && !M.inclinado(q);
+      const meeiro = (q, s) => proj.pecas.some(z => la(z) && (z.modulo || 1) === md && (s < 0 ? z.x < q.x - 50 : z.x > q.x + 50) && z.y < pt.y && max(z, 'y') > pt.y), sai = h => max(h, 'z') > g.z1 + 1;
+      const y0l = Math.max(...L.map(q => q.y)), y1l = Math.min(...L.map(q => max(q, 'y'))), hs = proj.pecas.filter(h => h.tipo === 'horizontal' && fixo(h) && h.funcao !== 'costas' && !h.oculta && !M.inclinado(h) && h.x <= g.x0 + 2 && max(h, 'x') >= g.x1 - 2 && max(h, 'y') >= y0l - 2 && h.y <= y1l + 2).sort((a, c) => a.y - c.y), pr = hs[0], ul = hs[hs.length - 1], mei = (y0l + y1l) / 2;
+      const so = it.gav || m === 'vao', bx = so ? g.baixo : pr && pr.y < mei ? pr : null, cm = so ? g.cima : ul && ul.y > mei ? ul : null; let X0, X1, Y0, Y1;
+      if (it.metida) { X0 = g.x0 + 1; X1 = g.x1 - 1; Y0 = (bx ? max(bx, 'y') : y0l) + 1; Y1 = (cm ? cm.y : y1l) - 1; }
+      else { X0 = meeiro(g.esq, -1) ? g.esq.x + e / 2 : g.esq.x; X1 = meeiro(g.dir, 1) ? g.dir.x + g.dir.e / 2 : max(g.dir, 'x'); Y0 = !bx ? y0l : sai(bx) ? max(bx, 'y') : bx === pr ? bx.y : bx.y + bx.e / 2; Y1 = !cm ? y1l : sai(cm) ? cm.y : cm === ul ? max(cm, 'y') : cm.y + cm.e / 2; }
+      const nn = nome => Math.max(0, ...proj.pecas.map(q => +((q.nome.match(new RegExp('^' + nome + ' (\\d+)')) || [])[1] || 0))), pecas = [], V = { c1: true, c2: true, l1: true, l2: true }, S = { c1: false, c2: false, l1: false, l2: false };
+      const poe = (nome, tipo, c, l, ee, x, y, z, mais) => pecas.push({ id: nid(), nome, tipo, c: r1(c), l: r1(l), e: r1(ee), x: r1(x), y: r1(y), z: r1(z), funcao: 'estrutura', orla: { ...S }, mat: g.esq.mat, oculta: false, modulo: md, ...mais });
+      let aviso;
+      if (it.gav) {
+        const n = num(m), hf = Math.floor((Y1 - Y0) / n * 10) / 10, pg = Math.floor((g.z1 - g.z0 - 10) / 50) * 50, lg = g.x1 - g.x0 - 26, xg = g.x0 + 13, zg = g.z1 - pg, k0 = nn('Gaveta'); if (pg < 150) return { erro: 'O vão só tem ' + M.mostra(r1(g.z1 - g.z0)) + ' mm de fundo: é pouco para uma gaveta.' }; if (lg < 2 * e + 60) return { erro: 'O vão é estreito de mais para gavetas.' };
+        for (let k = 0; k < n; k++) {
+          const nome = 'Gaveta ' + (k0 + k + 1), y = Y0 + k * hf, gr = { grupo: nome }, b0 = Math.max(y + 18, g.y0 + 12), hb = Math.min(b0 + 220, y + hf - 18, g.y1 - 12) - b0; if (hb < 40) return { erro: 'Não cabem ' + n + ' gavetas: o vão tem ' + M.mostra(r1(g.y1 - g.y0)) + ' mm de altura. Escolha menos.' };
+          poe(nome + ' frente', 'frontal', hf - 2, X1 - X0 - 2, e, X0 + 1, y + 1, g.z1, { funcao: 'frente', orla: V, ...gr });
+          poe(nome + ' lado esq.', 'lateral', hb, pg, e, xg, b0, zg, { funcao: 'gaveta', orla: { ...S, l2: true }, ...gr }); poe(nome + ' lado dir.', 'lateral', hb, pg, e, xg + lg - e, b0, zg, { funcao: 'gaveta', orla: { ...S, l2: true }, ...gr });
+          poe(nome + ' topo da frente', 'frontal', hb, lg - 2 * e, e, xg + e, b0, g.z1 - e, { funcao: 'gaveta', ...gr }); poe(nome + ' topo de trás', 'frontal', hb, lg - 2 * e, e, xg + e, b0, zg, { funcao: 'gaveta', ...gr });
+          poe(nome + ' fundo', 'horizontal', lg, pg, 3, xg, b0 - 3, zg, { funcao: 'costas', mat: 'costas', ...gr });
+        }
+        aviso = (n === 1 ? 'Gaveta inserida' : n + ' gavetas inseridas') + '. Faltam as corrediças: estão em «Corrediças».';
+      } else {
+        const lp = (X1 - X0) / it.n, k0 = nn('Porta'); if (lp < 100 || Y1 - Y0 < 100) return { erro: 'O vão é pequeno de mais para ' + (it.n > 1 ? 'duas portas.' : 'uma porta.') };
+        for (let k = 0; k < it.n; k++) poe('Porta ' + (k0 + k + 1), 'frontal', Y1 - Y0 - 2, lp - 2, e, X0 + k * lp + 1, Y0 + 1, it.metida ? g.z1 - e : g.z1, { funcao: 'porta', orla: V, abre: it.n > 1 ? (k ? 'dir' : 'esq') : pt.x <= (X0 + X1) / 2 ? 'esq' : 'dir' });
+        aviso = (it.n > 1 ? 'Duas portas inseridas' : 'Porta inserida') + ', de ' + M.mostra(pecas[0].c) + ' × ' + M.mostra(pecas[0].l) + ' mm. Faltam as dobradiças: estão em «Dobradiças».';
+      }
+      for (const q of pecas) { const bate = proj.pecas.find(z => !z.oculta && !M.inclinado(z) && E.every(a => min(q, a) < max(z, a) - 0.5 && max(q, a) > min(z, a) + 0.5)); if (bate) return { erro: bate.funcao === 'porta' || bate.funcao === 'frente' ? 'Batia em «' + bate.nome + '», que já está à frente deste vão.' : it.metida && m !== 'vao' ? '«' + bate.nome + '» chega à face do móvel e batia na porta. Recue-a ' + M.mostra(r1(max(bate, 'z') - q.z)) + ' mm, ou escolha «Só neste vão».' : 'Batia em «' + bate.nome + '». Afaste-a primeiro.' }; }
+      return { novas: [], pecas, aviso };
+    },
     porta(it, o) {
-      const { proj, t, m, ac } = o, p = t.p; if (p.funcao !== 'porta' || p.tipo !== 'frontal') return { erro: '«' + p.nome + '» não é uma porta. Se for, mude a Função para Porta em Medidas.' };
-      const tira = [...donos(proj, [p.id], 'Dobradiças'), ...(p.abre === 'cima' ? donosLevanta(proj, p) : [])], esq = p.abre !== 'dir', cp = proj.cfg.copo, base = { ...p, abre: esq ? 'esq' : 'dir' };
-      const mexe = p.abre === 'cima' ? [{ id: p.id, abre: 'esq' }] : [];
+      const { proj, t, m, ac } = o, vp = viraPorta(proj, t); if (vp.erro) return vp; const p = vp.p;
+      const tira = [...donos(proj, [p.id], 'Dobradiças'), ...(p.abre === 'cima' ? donosLevanta(proj, p) : [])], fv = t.v ? naFace(p, t.v).v / p.l : 0.5, esq = fv < 0.3 ? true : fv > 0.7 ? false : p.abre !== 'dir', cp = proj.cfg.copo, base = { ...p, abre: esq ? 'esq' : 'dir' };
+      const mexe = [...(vp.mexe ? [{ ...vp.mexe, abre: base.abre }] : p.abre !== base.abre ? [{ id: p.id, abre: base.abre }] : [])], antes = vp.mexe ? '«' + t.p.nome + '» passou a ser uma porta. ' : '';
       if (it.continua) return { tira, mexe, novas: [novo(it, m, ac, p, 'B', p.c / 2, esq ? num(m) / 4 : p.l - num(m) / 4, { s: esq ? -1 : 1 })] };
       // as alturas são as que a furação já calcula, a fugir das prateleiras
       const limpo = { ...proj, pecas: proj.pecas.map(q => q.id === p.id ? base : q), ferr: (proj.ferr || []).filter(f => !tira.includes(f.id)) }, us = o.furacao(limpo).furos.filter(f => f.peca === p.id && f.tipo === 'Copo da dobradiça').map(f => f.u);
-      const g = nid(); return { tira, mexe, aviso: us.length + ' dobradiças, conforme a altura da porta. Em portas pesadas, confirme a tabela do fabricante.', novas: us.map(u => novo(it, m, ac, p, 'B', u, esq ? cp : p.l - cp, { s: esq ? -1 : 1 })) };
+      const g = nid(); return { tira, mexe, aviso: antes + us.length + ' dobradiças do lado ' + (esq ? 'esquerdo' : 'direito') + ', conforme a altura da porta. Em portas pesadas, confirme a tabela do fabricante.', novas: us.map(u => novo(it, m, ac, p, 'B', u, esq ? cp : p.l - cp, { s: esq ? -1 : 1 })) };
     },
     gaveta(it, o) {
-      const { proj, t, m, ac } = o, p = t.p; if (!p.grupo) return { erro: 'Toque numa gaveta. As corrediças precisam da caixa da gaveta, que vem com os móveis da biblioteca.' };
+      const { proj, t, m, ac } = o, p = t.p; if (!p.grupo) return { erro: 'Toque numa gaveta. Se ainda não a tem, insira-a em «Portas e gavetas», no início desta lista.' };
       const cx = proj.pecas.filter(q => q.grupo === p.grupo && (q.modulo || 1) === (p.modulo || 1)), ls = cx.filter(q => q.tipo === 'lateral').sort((a, c) => a.x - c.x); if (ls.length < 2) return { erro: 'Esta gaveta não tem os dois lados.' };
       const [e, d] = [ls[0], ls[ls.length - 1]], meio = { y: e.y + e.c / 2, z: e.z + e.l / 2 }, h = s => { const q = s < 0 ? e : d, r = raioAte(proj.pecas, { ...meio, x: s < 0 ? q.x : q.x + q.e }, 'x', s, z => fixo(z) && z.tipo === 'lateral'); return r ? r.d : null; }, fe = h(-1), fd = h(1);
       const ts = it.ms.map(x => +x[0]), cabem = ts.filter(v => v <= e.l + 0.1); if (!cabem.length) return { erro: 'A gaveta tem ' + M.mostra(e.l) + ' mm de fundo e esta corrediça começa nos ' + ts[0] + '.' };
@@ -227,14 +271,14 @@
       const q = (it.vm && it.vm[m]) || it.vao, t = [g.x1 - g.x0, g.z1 - g.z0, g.y1 - g.y0].map(r1); if (q.some((v, i) => t[i] < v - 0.1)) return { erro: 'Não cabe: precisa de um vão de ' + q.join(' × ') + ' mm (largura, fundo, altura) e este tem ' + t.map(M.mostra).join(' × ') + '.' };
       const w = naFace(g.baixo, { x: (g.x0 + g.x1) / 2, y: g.y0, z: g.z1 - (it.semP ? (g.z1 - g.z0) / 2 : q[1] / 2) }); return { novas: [novo(it, m, ac, g.baixo, 'A', w.u, w.v)], aviso: 'Cabe: vão de ' + t.map(M.mostra).join(' × ') + ' mm.' };
     },
-    naGaveta(it, o) { const { proj, t } = o, p = t.p; if (!p.grupo) return { erro: 'Toque numa gaveta.' }; const f = proj.pecas.find(q => q.grupo === p.grupo && (q.modulo || 1) === (p.modulo || 1) && q.tipo === 'horizontal'); if (!f) return { erro: 'Esta gaveta não tem fundo.' }; return { tira: (proj.ferr || []).filter(x => x.p === f.id && x.k === it.k).map(x => x.id), novas: [novo(it, o.m, o.ac, f, 'A', f.c / 2, f.l / 2)] }; },
+    naGaveta(it, o) { const { proj, t } = o, p = t.p; if (!p.grupo) return { erro: 'Toque numa gaveta. Se ainda não a tem, insira-a em «Portas e gavetas».' }; const f = proj.pecas.find(q => q.grupo === p.grupo && (q.modulo || 1) === (p.modulo || 1) && q.tipo === 'horizontal'); if (!f) return { erro: 'Esta gaveta não tem fundo.' }; return { tira: (proj.ferr || []).filter(x => x.p === f.id && x.k === it.k).map(x => x.id), novas: [novo(it, o.m, o.ac, f, 'A', f.c / 2, f.l / 2)] }; },
     levanta(it, o) {
-      const { proj, t, m, ac } = o, p = t.p; if (p.funcao !== 'porta' || p.tipo !== 'frontal') return { erro: 'Toque numa porta.' };
+      const { proj, t, m, ac } = o, vp = viraPorta(proj, t); if (vp.erro) return vp; const p = vp.p;
       if (it.alt && (p.c < it.alt[0] || p.c > it.alt[1])) return { erro: 'Esta elevatória é para portas de ' + it.alt.join(' a ') + ' mm de altura e «' + p.nome + '» tem ' + M.mostra(p.c) + '.' };
       const [e, d] = laterais(proj, p); if (!e || !d) return { erro: 'A porta precisa de ter uma lateral de cada lado.' };
       const g = nid(), alto = p.y + p.c, po = (q, face) => novo(it, m, ac, q, face, Math.min(q.c - 60, alto - q.y - (it.k === 'gas' ? 160 : 90)), q.l - (it.k === 'elev-hl' ? 120 : 75), { r: it.k === 'gas' ? 1 : 1, g }), novas = [po(e, 'A'), po(d, 'B')];
       if (it.comDob) { const n = p.l > 1000 ? 4 : p.l > 600 ? 3 : 2, a = Math.min(100, p.l / 4); for (let i = 0; i < n; i++) novas.push(novo(item('dob-reta'), 'si', ac, p, 'B', p.c - proj.cfg.copo, a + (p.l - 2 * a) * i / (n - 1), { r: 1, s: 1 })); }
-      return { tira: [...donos(proj, [p.id], 'Dobradiças'), ...donosLevanta(proj, p)], mexe: [{ id: p.id, abre: 'cima' }], novas, aviso: '«' + p.nome + '» passou a abrir para cima.' + (it.comDob ? ' Pus as dobradiças no topo.' : '') + ' Os furos do mecanismo seguem a folha do fabricante.' };
+      return { tira: [...donos(proj, [p.id], 'Dobradiças'), ...donosLevanta(proj, p)], mexe: [{ ...(vp.mexe || { id: p.id }), abre: 'cima' }], novas, aviso: '«' + t.p.nome + '» passou a abrir para cima.' + (it.comDob ? ' Pus as dobradiças no topo.' : '') + ' Os furos do mecanismo seguem a folha do fabricante.' };
     },
     parede(it, o) {
       const { proj, t, m, ac } = o, ls = proj.pecas.filter(q => (q.modulo || 1) === (t.p.modulo || 1) && q.tipo === 'lateral' && fixo(q) && !M.inclinado(q)).sort((a, c) => a.x - c.x); if (ls.length < 2) return { erro: 'O pendural fixa-se por dentro das laterais, e este móvel não tem duas.' };
@@ -248,11 +292,22 @@
   };
   function donosLevanta(proj, p) { const ls = laterais(proj, p).filter(Boolean).map(q => q.id), gs = new Set((proj.ferr || []).filter(f => ls.includes(f.p) && (item(f.k) || {}).onde === 'levanta' && (() => { const q = proj.pecas.find(z => z.id === f.p), y = q.y + lugar(f, q).u; return y > p.y && y < p.y + p.c; })()).map(f => f.g)); return (proj.ferr || []).filter(f => f.g && gs.has(f.g)).map(f => f.id); }
   const SERVE = { porta: p => p.funcao === 'porta', levanta: p => p.funcao === 'porta', gaveta: p => !!p.grupo, naGaveta: p => !!p.grupo, prateleira: p => p.tipo === 'horizontal' && fixo(p) && p.funcao !== 'costas', debaixo: p => p.tipo === 'horizontal' && fixo(p) };
-  function coloca(k, m, ac, toques, dir, proj, furacao) {
-    const it = item(k); if (!toques.length) return { erro: 'Toque em cima do móvel.' };
-    const l = toques.map(t => ({ ...t, p: proj.pecas.find(q => q.id === t.p) })).filter(t => t.p), vaz = it.onde === 'entre' || it.onde === 'base', serve = vaz ? fixo : SERVE[it.onde], t = (serve && l.find(x => serve(x.p))) || l[0];
+  function coloca(k, m, ac, toques, dir, proj, furacao, olho) {
+    const it = item(k), dentroVao = ['entre', 'base', 'painel'].includes(it.onde);
+    const faz = (pt, t) => REGRAS[it.onde](it, { proj, t, m, ac, pt, furacao });
+    const procura = () => { // o dedo passou pelo vão sem tocar em nada, ou bateu numa borda: segue-se o olhar até um vão
+      const lm = olho && dir && M.limites(proj.pecas.filter(p => !p.oculta)); if (!lm) return null; const d0 = Math.hypot(...E.map(a => (lm[a].min + lm[a].max) / 2 - olho[a])), r = Math.hypot(...E.map(a => lm[a].tam));
+      for (let i = 0; i <= 400; i++) { const s = d0 - r + 2 * r * i / 400, pt = {}; for (const a of E) pt[a] = olho[a] + dir[a] * s; if (!E.every(a => pt[a] > lm[a].min && pt[a] < lm[a].max)) continue; const g = vao(proj, pt); if (!g.erro && pt.x > g.x0 && pt.x < g.x1 && pt.z < g.z1 && pt.z > g.z0) return pt; } return null;
+    };
+    if (!toques.length && dentroVao) { const pt = procura(); if (pt) return faz(pt, null); }
+    if (!toques.length) return { erro: 'Toque em cima do móvel.' };
+    const l = toques.map(t => ({ ...t, p: proj.pecas.find(q => q.id === t.p) })).filter(t => t.p), vaz = it.onde === 'entre' || it.onde === 'base', serve = vaz ? fixo : SERVE[it.onde], t = (serve && l.find(x => serve(x.p))) || (['porta', 'levanta'].includes(it.onde) && l.find(x => daFrente(proj, x.p))) || l[0];
     const pt = {}; for (const a of E) pt[a] = t.v[a] - (dir ? dir[a] : 0) * 3;
-    return REGRAS[it.onde](it, { proj, t, m, ac, pt, furacao });
+    if (dentroVao && !(it.onde === 'painel' && !fixo(t.p)) && vao(proj, pt).erro) {
+      const q = procura(); if (q) return faz(q, t);
+      if (t.p.tipo === 'lateral') for (const x of [t.p.x - 30, max(t.p, 'x') + 30]) { const w = { x, y: pt.y, z: t.p.z + t.p.l / 2 }; if (!vao(proj, w).erro) return faz(w, t); } // bateu numa lateral: o vão ao lado dela
+    }
+    return faz(pt, t);
   }
   // de uma vez no móvel todo
   const TODOS = { frente: 1, porta: 1, gaveta: 1, prateleira: 1 };
@@ -266,10 +321,13 @@
       const t0 = p.y + p.c, L = it.comp ? it.comp(num(m)) : 0, zona = it.onde !== 'frente' ? 0 : t0 <= 1100 && !/superior/i.test(proj.nome) ? 'cima' : p.y >= 1100 || p.c < 900 ? 'baixo' : Math.max(50 + L / 2, Math.min(p.c - 50 - L / 2, 1050 - p.y));
       const o = REGRAS[it.onde](it, { proj, t: { p, v: M.centro(p) }, m, ac, furacao, zona }); if (o.erro) { r.erros.push(o.erro); continue; } r.n++; r.novas.push(...o.novas); r.tira.push(...(o.tira || [])); r.mexe.push(...(o.mexe || []));
     }
-    return r.n ? r : { erro: r.erros[0] || { frente: 'Não há portas nem gavetas.', porta: 'Não há portas.', gaveta: 'Não há gavetas.', prateleira: 'Não há prateleiras.' }[it.onde] };
+    return r.n ? r : { erro: r.erros[0] || { frente: 'Não há portas nem gavetas. Insira-as em «Portas e gavetas».', porta: 'Ainda não há portas. Insira-as em «Portas e gavetas», ou toque no painel que vai servir de porta.', gaveta: 'Não há gavetas. Insira-as em «Portas e gavetas».', prateleira: 'Não há prateleiras.' }[it.onde] };
   }
   function aplica(proj, r) { // põe o resultado no projeto
-    const fora = new Set(r.tira || []); for (const x of r.mexe || []) { const p = proj.pecas.find(q => q.id === x.id); if (p) Object.assign(p, x); }
+    const fora = new Set(r.tira || []); for (const x of r.mexe || []) { const p = proj.pecas.find(q => q.id === x.id); if (!p) continue;
+      if (x.abre && p.funcao === 'porta' && x.abre !== 'cima' && (p.abre || 'esq') !== 'cima' && (p.abre || 'esq') !== x.abre) proj.ferr = (proj.ferr || []).map(f => f.p === p.id && item(f.k).fam === 'Puxadores' ? { ...f, av: { i: 'f', f: 'i', m: 'm' }[f.av], v: f.av === 'm' ? -f.v : f.v } : f); // o puxador passa para o outro lado
+      Object.assign(p, x); }
+    if (r.pecas) proj.pecas.push(...r.pecas);
     proj.ferr = [...(proj.ferr || []).filter(f => !fora.has(f.id)), ...r.novas]; if (!proj.ferr.length) delete proj.ferr;
   }
   // muda de sítio; as que andam aos pares vão juntas
@@ -290,7 +348,7 @@
   }
   function limpa(l, troca) { // ferragens vindas de um ficheiro
     const n = v => { v = Number(v); return Number.isFinite(v) && Math.abs(v) < 1e5 ? v : 0; }, gs = new Map(), de = (v, o) => o.includes(v) ? v : o[0];
-    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
+    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && item(f.k).onde !== 'painel' && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
   }
   const interior = it => !!it.dentro || ['entre', 'base', 'correr', 'naGaveta'].includes(it.onde);
   function move(proj, id, u, v, passo) {

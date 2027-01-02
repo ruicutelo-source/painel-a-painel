@@ -376,7 +376,7 @@
       if (arrF) { arrF = null; aoFerr('larga', longe > 6 && !cancela); return; }
       if (est.mao || (!dedos.size && !traco && !cancela && !demorou && longe <= 12 && !est.multi && !est.pintar)) {
         const so = !dedos.size && !cancela && longe <= 12, f = so && pertoF(e, est.mao ? 14 : 6, est.mao && est.mao.serve); if (f) { if (arr) { arr = null; aoLargar(false); } return aoFerr('pega', f); }
-        if (est.mao) { if (!so) return; raioEm(e.clientX, e.clientY); const vis = new Set(), l = []; for (const h of raio.intersectObjects(malhas)) { const id = h.object.userData.id; if (!vis.has(id)) { vis.add(id); l.push({ p: id, v: { x: h.point.x / K, y: h.point.y / K, z: h.point.z / K } }); } } const d = raio.ray.direction; return aoFerr('toque', { l, d: { x: d.x, y: d.y, z: d.z } }); }
+        if (est.mao) { if (!so) return; raioEm(e.clientX, e.clientY); const vis = new Set(), l = []; for (const h of raio.intersectObjects(malhas)) { const id = h.object.userData.id; if (!vis.has(id)) { vis.add(id); l.push({ p: id, v: { x: h.point.x / K, y: h.point.y / K, z: h.point.z / K } }); } } const d = raio.ray.direction; return aoFerr('toque', { l, d: { x: d.x, y: d.y, z: d.z }, o: { x: raio.ray.origin.x / K, y: raio.ray.origin.y / K, z: raio.ray.origin.z / K } }); }
       }
       if (traco) {
         const de = traco, toque = longe <= 12, h = toque && !cancela ? planos(e) : [], t = h.find(q => q.topo && q.d <= 9 * mmPx()); traco = null;
