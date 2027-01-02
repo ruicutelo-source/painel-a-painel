@@ -275,6 +275,6 @@
   }
   const mostra = n => String(arred(n)).replace('.', ',');
 
-  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaEspessura, mudaTotal, encosta, encheVao, sobrepostas, unidos, toca, encaixes, roda, inclinado, dirDe, centro, area, TOL, leNumero, mostra, arred };
+  raiz.Motor = { TIPOS, EIXOS, tam, min, max, eixoDe, limites, mudaMedida, mudaEspessura, mudaTotal, encosta, encheVao, sobrepostas, unidos, toca, encaixes, roda, inclinado, dirDe, centro, area, TOL, leNumero, mostra, arred, gira };
   if (typeof module !== 'undefined') module.exports = raiz.Motor;
 })(typeof window !== 'undefined' ? window : globalThis);

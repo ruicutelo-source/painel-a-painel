@@ -18,7 +18,7 @@
     base.materiais = x.materiais.map((m, i) => ({ id: String(m.id || 'm' + i).slice(0, 40), nome: String(m.nome || 'Material').slice(0, 60), esp: num(m.esp, 16, 1, 100), comp: num(m.comp, 2750, 100, 10000), larg: num(m.larg, 1830, 100, 10000), preco: num(m.preco, 0), veio: !!m.veio, cor: cor(m.cor), ...(K.linha(m.linha) ? { linha: m.linha } : {}) }));
     base.cfg = { serra: num(o.serra, 4, 0, 20), apara: num(o.apara, 10, 0, 100), orla: num(o.orla, 1, 0, 5), precoOrla: num(o.precoOrla, 0), ligacao: F.LIGACOES[o.ligacao] ? o.ligacao : 'confirmat', copo: num(o.copo, 22.5, 18, 30) };
     for (const k in x.precos || {}) base.precos[String(k).slice(0, 80)] = num(x.precos[k], 0);
-    base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: ['dir', 'cima'].includes(p.abre) ? p.abre : 'esq' } : {}) }));
+    base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: ['dir', 'cima', 'baixo'].includes(p.abre) ? p.abre : 'esq' } : {}) }));
     // medidas marcadas com a fita: presas aos painéis, que aqui ganham números novos
     const velhos = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]), troca = new Map(velhos.map((p, i) => [p.id, base.pecas[i].id])), pt = q => q && Array.isArray(q.d) && q.d.length === 3 && (q.p === null || troca.has(q.p)) ? { p: q.p === null ? null : troca.get(q.p), d: q.d.map(v => num(v, 0, -1e5, 1e5)), o: (Array.isArray(q.o) ? q.o : []).map(z => troca.get(z)).filter(Boolean).slice(0, 20) } : null;
     const md = (Array.isArray(x.medidas) ? x.medidas : []).slice(0, 300).map(m => m && { a: pt(m.a), b: pt(m.b) }).filter(m => m && m.a && m.b); if (md.length) base.medidas = md;
@@ -127,12 +127,12 @@
       aoFita: (q, x) => tocaFita(q, x),
       aoFerr: (q, x) => tocaFerr(q, x),
       aoRodar: (eixo, graus, fim, cancela) => {
-        antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
+        if (!antesPega) antesR = { ferr: proj.ferr, medidas: proj.medidas }; antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
         const ja = M.inclinado(p) ? p.ang.g : 0; let alvo = ja + graus;
         if (iman) { const forte = Math.round(alvo / 45) * 45; alvo = Math.abs(alvo - forte) < 5 ? forte : Math.round(alvo / 5) * 5; } else alvo = Math.round(alvo);
-        const r = M.roda(antesPega, sel, eixo, alvo - ja);
-        if (fim) { proj.pecas = antesPega; antesPega = null; if (!cancela && !r.erro) muda(() => r); else redesenha(); if (r.erro) diz(r.erro); }
-        else if (!r.erro) { proj.pecas = r.pecas; mostraCena(true); }
+        const r = G.roda({ pecas: antesPega, ...antesR }, sel, eixo, alvo - ja);
+        if (fim) { proj.pecas = antesPega; poeR(antesR); antesPega = null; if (!cancela && !r.erro) muda(() => { poeR(r); return r; }); else redesenha(); if (r.erro) diz(r.erro); }
+        else if (!r.erro) { proj.pecas = r.pecas; poeR(r); mostraCena(true); }
       },
       aoLargar: ok => { if (!antesArrasto) return; const fim = proj.pecas; proj.pecas = antesArrasto; antesArrasto = null; if (ok) muda(() => ({ pecas: fim })); else redesenha(); }
     });
@@ -188,7 +188,7 @@
   function largaFita() { if (fita && fita.a && fita.b && !(fita.i >= 0) && distF(fita.a.v, fita.b.v) > 0.1) medTemp = { j: guarda.atual, m: prende2(fita.a, fita.b) }; }
   /* quanto se está a mover, e mover por números */
   const SETAS = { x: ['←', '→', 'para a esquerda', 'para a direita'], y: ['↓', '↑', 'para baixo', 'para cima'], z: ['↗', '↙', 'para trás', 'para a frente'] };
-  function andou(base) { const p = peca(), v = base && p && base.find(q => q.id === p.id); return v && v.tipo === p.tipo && v.c === p.c && v.l === p.l && v.e === p.e ? M.EIXOS.map(a => M.arred(M.min(p, a) - M.min(v, a))) : [0, 0, 0]; }
+  function andou(base) { const p = peca(), v = base && p && base.find(q => q.id === p.id); return v && v.tipo === p.tipo && v.c === p.c && v.l === p.l && v.e === p.e && (v.ang || {}).g === (p.ang || {}).g ? M.EIXOS.map(a => M.arred(M.min(p, a) - M.min(v, a))) : [0, 0, 0]; }
   function poeMov(base) {
     const e = $('#mov'), p = peca(), fe = ferragem();
     if (fe) { e.hidden = false; e.textContent = textoOnde(fe); e.classList.toggle('anda', !!antesF); e.classList.add('fer'); e.style.top = (des ? $('#desb').offsetHeight + 14 : 60) + 'px'; return; } e.classList.remove('fer');
@@ -215,7 +215,10 @@
   function acertaFita(i) { const f = mv.fitas[i], v = M.leNumero($('#mvF' + i).value); if (!(v >= 0 && v <= 20000)) return diz('Escreva uma medida em milímetros.'); moveNum(f.i, (v - f.v) * f.s); }
   $('#mov').onclick = () => { if (ferragem()) fazFerr('f-pos'); else if (!antesArrasto) abreMover(); };
   /* ---------- ferragens ---------- */
-  const p0 = f => { const p = proj.pecas.find(q => q.id === f.p); return p && p.abre !== 'cima'; };
+  let antesR = null; // ferragens e marcas antes de rodar
+  const poeR = r => { for (const k of ['ferr', 'medidas']) if (r[k] && r[k].length) proj[k] = r[k]; else delete proj[k]; };
+  const rodaP = (eixo, g) => { const r = G.roda(proj, sel, eixo, g); if (!r.erro) poeR(r); return r; }; // dentro de muda()
+  const p0 = f => { const p = proj.pecas.find(q => q.id === f.p); return p && !G.empina(p); };
   const ferragem = () => fsel && (proj.ferr || []).find(f => f.id === fsel), dona = f => proj.pecas.find(p => p.id === f.p);
   const textoOnde = f => { const p = dona(f), li = G.solto(G.item(f.k), f); return G.onde(f, p).map((o, i) => !li[i] ? '' : o.meio ? 'ao meio' : M.mostra(Math.min(o.ini, o.fim)) + ' mm ' + o.lados[o.ini <= o.fim ? 0 : 1]).filter(Boolean).join(' · ') || 'no sítio'; };
   function abreFerr(ver) {
@@ -397,8 +400,8 @@
     if (k === 'todos') return escolheMuitos(proj.pecas.map(p => p.id));
     if (!peca()) return;
     if (k === 'apagar' || k === 'duplicar') ACOES[k]();
-    else if (k === 'rodar') { if (quaisSao(proj.pecas).size > 1) return diz('Rode um painel de cada vez.'); const p = peca(); muda(() => M.roda(proj.pecas, sel, M.inclinado(p) ? p.ang.eixo : cena.eixoVista(), 90)); }
-    else if (k === 'direito') muda(() => { const p = peca(); return M.roda(proj.pecas, sel, p.ang.eixo, -p.ang.g); });
+    else if (k === 'rodar') { if (quaisSao(proj.pecas).size > 1) return diz('Rode um painel de cada vez.'); const p = peca(); muda(() => rodaP(M.inclinado(p) ? p.ang.eixo : cena.eixoVista(), 90)); }
+    else if (k === 'direito') muda(() => { const p = peca(); return rodaP(p.ang.eixo, -p.ang.g); });
     else if (k === 'unidos') { const u = M.unidos(proj.pecas, sel); if (u.size === 1) diz('Nenhum painel toca neste.'); else escolheMuitos(u); }
     else if (k === 'movel') { const m = peca().modulo || 1; escolheMuitos(proj.pecas.filter(p => (p.modulo || 1) === m).map(p => p.id)); }
     else if (k === 'placa') { rolo = !rolo; if (rolo) { const m = mat(peca().mat) || {}; for (const g in K.ESTILOS) if (g !== 'Em cru' && K.ESTILOS[g].some(e => e[0] === m.nome)) grupoRolo = g; } mostraCena(); }
@@ -509,7 +512,7 @@
       <label class="c">Material<select id="pMat" data-campo="mat">${opMat(p.mat)}</select></label>
       <div class="g2" style="margin-top:8px"><label class="c">Função<select id="pFun" data-campo="funcao">${opcoes(Object.entries(FUNCOES), p.funcao)}</select></label>
       <label class="c">Orientação<select id="pTipo" data-campo="tipo">${opcoes(Object.entries(M.TIPOS).map(([k, v]) => [k, v.nome]), p.tipo)}</select></label></div>
-      ${p.funcao === 'porta' ? `<label class="c">Dobradiças<select id="pAbre" data-campo="abre">${opcoes([...(p.abre === 'cima' ? [['cima', 'Em cima (abre para cima)']] : []), ['esq', 'À esquerda'], ['dir', 'À direita']], p.abre || 'esq')}</select></label>` : ''}
+      ${p.funcao === 'porta' ? `<label class="c">Dobradiças<select id="pAbre" data-campo="abre">${opcoes([...(p.abre === 'cima' ? [['cima', 'Em cima (abre para cima)']] : p.abre === 'baixo' ? [['baixo', 'Em baixo (abre para baixo)']] : []), ['esq', 'À esquerda'], ['dir', 'À direita']], p.abre || 'esq')}</select></label>` : ''}
       ${mat(p.mat) && mat(p.mat).veio ? `<label class="v"><input type="checkbox" id="pVeio" data-campo="semVeio"${p.semVeio ? ' checked' : ''}> Pode rodar na placa (ignorar o veio)</label><label class="c">Veio ao longo da<select id="pVeioL" data-incl="veio">${opcoes([['c', T.c.toLowerCase()], ['l', T.l.toLowerCase()]], p.veioL ? 'l' : 'c')}</select></label>` : ''}
       <h3>Orla</h3><div class="g2">${['c1', 'c2', 'l1', 'l2'].map(k => `<label class="v"><input type="checkbox" id="o-${k}" data-orla="${k}"${p.orla[k] ? ' checked' : ''}> ${LADOS[p.tipo][k]}</label>`).join('')}</div>
       <p class="sub">Medida de corte: ${(k => n(k.c) + ' × ' + n(k.l))(F.corteDe(p, proj.cfg.orla))} mm</p>
@@ -625,7 +628,7 @@
     else if (d.incl) {
       const p = peca(), g = M.leNumero($('#pGraus').value), e = $('#pEixo').value; eixoIncl = e;
       if (isNaN(g) || Math.abs(g) > 360) { diz('Escreva os graus, por exemplo 30 ou -15.'); redesenha(); }
-      else muda(() => { const r = p.ang ? M.roda(proj.pecas, sel, p.ang.eixo, -p.ang.g) : { pecas: proj.pecas }; return g ? M.roda(r.pecas, sel, e, g) : r; });
+      else muda(() => { const b = { pecas: proj.pecas, ferr: proj.ferr, medidas: proj.medidas }, r = p.ang ? G.roda(b, sel, p.ang.eixo, -p.ang.g) : b, z = g ? G.roda(r, sel, e, g) : r; if (!z.erro) poeR(z); return z; });
     }
     else if (d.orla) muda(() => { peca().orla[d.orla] = t.checked; });
     else if (d.campo === 'mat') { if (t.value === '+cat') { redesenha(); abreCatalogo(id => muda(() => daMaterial(sel, id))); } else muda(() => daMaterial(sel, t.value)); }
@@ -648,7 +651,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 11.3 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 11.4 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));

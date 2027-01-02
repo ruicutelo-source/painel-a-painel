@@ -144,7 +144,7 @@
     const q = lugar(f, p), x = eixos(p), dc = M.dirDe(p, x.c), dl = M.dirDe(p, x.l), de = M.dirDe(p, x.e), s = f.face === 'B' ? -1 : 1, v = o => [o.x, o.y, o.z], o = v(mundo(p, f.face, q.u, q.v, 0));
     const c = { p, e: p.e, s: f.s || 1, L: it.onde === 'entre' ? ateLado(proj, p, f) : 0 }; if (it.onde === 'entre' && !c.L) return null;
     const m = it.onde === 'fundo' ? altura(f, p) : num(medida(it, f.m)[0]);
-    return { id: f.id, p: p.id, o, S: v(f.r ? dl : dc), T: v(f.r ? dc : dl), N: v(de).map(z => z * s), formas: it.forma(m, c), cor: temAcab(it) ? AC[f.ac] || AC.Inox : MET };
+    return { id: f.id, p: p.id, o, S: v(f.r ? dl : dc).map(z => z * (f.fs || 1)), T: v(f.r ? dc : dl).map(z => z * (f.ft || 1)), N: v(de).map(z => z * s), formas: it.forma(m, c), cor: temAcab(it) ? AC[f.ac] || AC.Inox : MET };
   }
 
   /* ---- pôr no sítio ----
@@ -167,10 +167,10 @@
       if (it.perfil) { if (p.tipo !== 'frontal') return { erro: 'O perfil põe-se em portas e frentes de gaveta.' }; return { tira, novas: [novo(it, m, ac, p, 'A', p.c, p.l / 2, { r: 1 })] }; }
       const fr = p.tipo === 'frontal' && (p.funcao === 'porta' || p.funcao === 'frente');
       if (!fr) return { novas: [novo(it, m, ac, p, q.face, Math.round(q.u / 5) * 5, Math.round(q.v / 5) * 5, { r: p.c >= p.l ? 0 : 1 })] };
-      const porta = p.funcao === 'porta', deitado = !porta || p.abre === 'cima', cabe = (deitado ? p.l : p.c) - 20;
+      const porta = p.funcao === 'porta', deitado = !porta || empina(p), cabe = (deitado ? p.l : p.c) - 20;
       if (L > cabe) return { erro: 'O puxador tem ' + M.mostra(L) + ' mm e «' + p.nome + '» só tem ' + M.mostra(deitado ? p.l : p.c) + '. Escolha uma medida mais pequena.' };
       if (!porta) return { tira, novas: [novo(it, m, ac, p, 'A', p.c / 2, p.l / 2, { r: 1 })] };
-      if (deitado) return { tira, novas: [novo(it, m, ac, p, 'A', Math.min(45, p.c / 2), p.l / 2, { r: 1 })] };
+      if (deitado) return { tira, novas: [novo(it, m, ac, p, 'A', p.abre === 'baixo' ? Math.max(p.c - 45, p.c / 2) : Math.min(45, p.c / 2), p.l / 2, { r: 1 })] };
       const onde = o.zona || (q.u > p.c * 2 / 3 ? 'cima' : q.u < p.c / 3 ? 'baixo' : 'meio'), bord = Math.min(50 + L / 2, p.c / 2), v = p.abre === 'dir' ? 45 : p.l - 45;
       return { tira, novas: [novo(it, m, ac, p, 'A', onde === 'cima' ? p.c - bord : onde === 'baixo' ? bord : typeof onde === 'number' ? onde : p.c / 2, p.l < 100 ? p.l / 2 : v)] };
     },
@@ -282,7 +282,7 @@
     const it = item(k), r = { novas: [], tira: [], mexe: [], n: 0, erros: [] }, feitos = new Set();
     for (const p of proj.pecas) {
       if (p.oculta || M.inclinado(p)) continue;
-      const ok = it.onde === 'frente' ? p.funcao === 'porta' || (p.funcao === 'frente' && p.grupo) : it.onde === 'porta' ? p.funcao === 'porta' && p.abre !== 'cima' : it.onde === 'gaveta' ? p.grupo && !feitos.has((p.modulo || 1) + p.grupo) : p.tipo === 'horizontal' && fixo(p) && (p.funcao === 'movel' || /^prateleira/i.test(p.nome)); if (!ok) continue;
+      const ok = it.onde === 'frente' ? p.funcao === 'porta' || (p.funcao === 'frente' && p.grupo) : it.onde === 'porta' ? p.funcao === 'porta' && !empina(p) : it.onde === 'gaveta' ? p.grupo && !feitos.has((p.modulo || 1) + p.grupo) : p.tipo === 'horizontal' && fixo(p) && (p.funcao === 'movel' || /^prateleira/i.test(p.nome)); if (!ok) continue;
       if (p.grupo) feitos.add((p.modulo || 1) + p.grupo);
       // altura da mão: portas baixas em cima, portas de armários altos em baixo, portas compridas a cerca de 1 metro
       const t0 = p.y + p.c, L = it.comp ? it.comp(num(m)) : 0, zona = it.onde !== 'frente' ? 0 : t0 <= 1100 && !/superior/i.test(proj.nome) ? 'cima' : p.y >= 1100 || p.c < 900 ? 'baixo' : Math.max(50 + L / 2, Math.min(p.c - 50 - L / 2, 1050 - p.y));
@@ -292,20 +292,39 @@
   }
   function aplica(proj, r) { // põe o resultado no projeto
     const fora = new Set(r.tira || []); for (const x of r.mexe || []) { const p = proj.pecas.find(q => q.id === x.id); if (!p) continue;
-      if (x.abre && p.funcao === 'porta' && x.abre !== 'cima' && (p.abre || 'esq') !== 'cima' && (p.abre || 'esq') !== x.abre) proj.ferr = (proj.ferr || []).map(f => f.p === p.id && item(f.k).fam === 'Puxadores' ? { ...f, av: { i: 'f', f: 'i', m: 'm' }[f.av], v: f.av === 'm' ? -f.v : f.v } : f); // o puxador passa para o outro lado
+      if (x.abre && p.funcao === 'porta' && x.abre !== 'cima' && !empina(p) && (p.abre || 'esq') !== x.abre) proj.ferr = (proj.ferr || []).map(f => f.p === p.id && item(f.k).fam === 'Puxadores' ? { ...f, av: { i: 'f', f: 'i', m: 'm' }[f.av], v: f.av === 'm' ? -f.v : f.v } : f); // o puxador passa para o outro lado
       Object.assign(p, x); }
     proj.ferr = [...(proj.ferr || []).filter(f => !fora.has(f.id)), ...r.novas]; if (!proj.ferr.length) delete proj.ferr;
   }
   // muda de sítio; as que andam aos pares vão juntas
   const solto = (it, f) => it.perfil || it.continua ? [false, false] : [!(it.copo && f.r), it.onde !== 'gaveta' && !(it.copo && !f.r)]; // em que sentidos pode andar
+  /* Roda um painel e leva com ele as ferragens e as marcas da fita.
+     Cada uma é rodada no espaço e volta a ser contada no painel já rodado. */
+  function roda(base, id, eixo, graus) {
+    const r = M.roda(base.pecas, id, eixo, graus); if (r.erro) return r;
+    const a = base.pecas.find(p => p.id === id), b = r.pecas.find(p => p.id === id), ca = M.centro(a), cb = M.centro(b), R = v => M.gira(v, eixo, graus), esc = (p, q) => p.x * q.x + p.y * q.y + p.z * q.z, neg = v => ({ x: -v.x, y: -v.y, z: -v.z });
+    const quadro = p => { const x = eixos(p); return { c: M.dirDe(p, x.c), l: M.dirDe(p, x.l), e: M.dirDe(p, x.e) }; }, A = quadro(a), B = quadro(b), sinal = v => v < 0 ? -1 : 1;
+    const ferr = (base.ferr || []).map(f => {
+      if (f.p !== id) return f; const q = lugar(f, a), du = q.u - a.c / 2, dv = q.v - a.l / 2, w = R({ x: A.c.x * du + A.l.x * dv, y: A.c.y * du + A.l.y * dv, z: A.c.z * du + A.l.z * dv }), x1 = (v, k) => (k || 1) < 0 ? neg(v) : v;
+      const S = R(x1(f.r ? A.l : A.c, f.fs)), T = R(x1(f.r ? A.c : A.l, f.ft)), N = R(f.face === 'B' ? neg(A.e) : A.e), dr = Math.abs(esc(S, B.c)) > 0.7 ? 0 : 1, z = { ...f, r: dr, face: esc(N, B.e) < 0 ? 'B' : 'A' }; delete z.fs; delete z.ft;
+      if (sinal(esc(S, dr ? B.l : B.c)) < 0) z.fs = -1; if (sinal(esc(T, dr ? B.c : B.l)) < 0) z.ft = -1; return pousa(z, b, esc(w, B.c) + b.c / 2, esc(w, B.l) + b.l / 2);
+    });
+    if (b.funcao === 'porta') { // o lado das dobradiças também roda
+      const h = { esq: neg(A.l), dir: A.l, cima: A.c, baixo: neg(A.c) }[a.abre || 'esq'], w = R(h), l = esc(w, B.l), c = esc(w, B.c), lado = Math.abs(l) > Math.abs(c) ? (l < 0 ? 'esq' : 'dir') : c > 0 ? 'cima' : 'baixo', tem = ferr.some(f => f.p === id && item(f.k).fam === 'Dobradiças');
+      if (tem || lado === 'esq' || lado === 'dir') b.abre = lado; else b.abre = 'esq';
+    }
+    const medidas = (base.medidas || []).map(m => { const o = { ...m }; for (const e of ['a', 'b']) if (m[e].p === id) { const d = m[e].d, w = R({ x: M.min(a, 'x') + d[0] - ca.x, y: M.min(a, 'y') + d[1] - ca.y, z: M.min(a, 'z') + d[2] - ca.z }); o[e] = { ...m[e], d: E.map(k => r1(cb[k] + w[k] - M.min(b, k))) }; } return o; });
+    return { ...r, ferr, medidas };
+  }
+  const empina = p => p.abre === 'cima' || p.abre === 'baixo'; // dobradiças em cima ou em baixo
   function mudaAbre(proj, p, novoLado) { // troca o lado das dobradiças: elas e o puxador passam para o outro lado
     const antes = p.abre || 'esq'; if (antes === novoLado) return;
-    if (antes === 'cima') { const fora = new Set([...donos(proj, [p.id], 'Dobradiças'), ...donosLevanta(proj, p)]); proj.ferr = (proj.ferr || []).filter(f => !fora.has(f.id)); }
+    if (empina(p)) { const fora = new Set([...donos(proj, [p.id], 'Dobradiças'), ...donosLevanta(proj, p)]); proj.ferr = (proj.ferr || []).filter(f => !fora.has(f.id)); }
     else proj.ferr = (proj.ferr || []).map(f => f.p === p.id && ['Dobradiças', 'Puxadores'].includes(item(f.k).fam) ? { ...f, av: { i: 'f', f: 'i', m: 'm' }[f.av], v: f.av === 'm' ? -f.v : f.v, ...(f.s ? { s: -f.s } : {}) } : f);
     p.abre = novoLado; if (!proj.ferr.length) delete proj.ferr;
   }
   function igual(proj, id) { // o mesmo puxador, no mesmo sítio, nas outras portas ou gavetas
-    const f = proj.ferr.find(x => x.id === id), p = proj.pecas.find(q => q.id === f.p), it = item(f.k), L = it.comp ? it.comp(num(f.m)) : 0, eq = q => q.funcao === p.funcao && q.tipo === p.tipo && !!q.grupo === !!p.grupo && (q.abre === 'cima') === (p.abre === 'cima'); let n = 0, nao = 0; const novas = [], tira = [];
+    const f = proj.ferr.find(x => x.id === id), p = proj.pecas.find(q => q.id === f.p), it = item(f.k), L = it.comp ? it.comp(num(f.m)) : 0, eq = q => q.funcao === p.funcao && q.tipo === p.tipo && !!q.grupo === !!p.grupo && (q.abre || 'esq') === (p.abre || 'esq') || (q.funcao === p.funcao && q.tipo === p.tipo && !!q.grupo === !!p.grupo && !empina(q) && !empina(p)); let n = 0, nao = 0; const novas = [], tira = [];
     for (const q of proj.pecas) { if (q.id === p.id || q.oculta || !eq(q)) continue; if (L > (f.r ? q.l : q.c) - 10) { nao++; continue; } const vira = p.funcao === 'porta' && (p.abre || 'esq') !== (q.abre || 'esq'); tira.push(...donos(proj, [q.id], 'Puxadores')); novas.push({ ...f, id: nid(), p: q.id, ...(vira ? { av: { i: 'f', f: 'i', m: 'm' }[f.av], v: f.av === 'm' ? -f.v : f.v } : {}) }); n++; }
     return { novas, tira, n, nao };
   }
@@ -314,7 +333,7 @@
   }
   function limpa(l, troca) { // ferragens vindas de um ficheiro
     const n = v => { v = Number(v); return Number.isFinite(v) && Math.abs(v) < 1e5 ? v : 0; }, gs = new Map(), de = (v, o) => o.includes(v) ? v : o[0];
-    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
+    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.fs < 0 ? { fs: -1 } : {}), ...(f.ft < 0 ? { ft: -1 } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
   }
   const interior = it => !!it.dentro || ['entre', 'base', 'correr', 'naGaveta'].includes(it.onde);
   function move(proj, id, u, v, passo) {
@@ -358,6 +377,6 @@
     fs.sort((a, c) => a.d - c.d); const xs = fs.flatMap(f => f.t.map(z => z[0])), ys = fs.flatMap(f => f.t.map(z => z[1])), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, l = Math.max(w, h * 1.25), pad = l * 0.06, n1 = z => Math.round(z * 10) / 10;
     return `<svg viewBox="${n1(x0 + w / 2 - l / 2 - pad)} ${n1(y0 + h / 2 - l * 0.4 - pad)} ${n1(l + 2 * pad)} ${n1(l * 0.8 + 2 * pad)}" aria-hidden="true">${fs.map(f => `<polygon points="${f.t.map(z => z.map(n1).join(',')).join(' ')}" fill="${f.c}" stroke="#10282d" stroke-opacity=".35" stroke-width="${n1(l / 180)}"/>`).join('')}</svg>`;
   }
-  raiz.Ferragens = { ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, colocaEm, emTodos, TODOS, aplica, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
+  raiz.Ferragens = { ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, colocaEm, emTodos, TODOS, aplica, roda, empina, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
   if (typeof module !== 'undefined') module.exports = raiz.Ferragens;
 })(typeof window !== 'undefined' ? window : globalThis);
