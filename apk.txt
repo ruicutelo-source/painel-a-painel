@@ -1,0 +1,35 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Provas
+V2 Signer: certificate SHA-256 digest: 3c3a3ee2a3145ccb3928ab32003ebb3b9a9d410b36929d8c45d6f40e9bcfd37d
+V2 Signer: certificate SHA-1 digest: 7b904db5da9460597924ac45595b1ab1b779826a
+V2 Signer: certificate MD5 digest: dd177868406e1992cca61dae487a8af2
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: 1f4c55bec57fd4aa83066323f80aa1ae575618926f1c4cf8a752e63a6f8f3fbf
+V2 Signer: public key SHA-1 digest: 7a0534c9603180b6363620ecb95a9ff6c3adde23
+V2 Signer: public key MD5 digest: 2be07bf4b969569b1ae7889a5ea7d620
+package: name='pt.rui.painelapainel' versionCode='113' versionName='12' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+minSdkVersion:'29'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.VIBRATE'
+application-label:'Painel a Painel'
+application-icon-160:'res/CP.xml'
+application-icon-65534:'res/CP.xml'
+application: label='Painel a Painel' icon='res/CP.xml'
+launchable-activity: name='pt.rui.painelapainel.Principal'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+main
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--'
+densities: '160' '65534'

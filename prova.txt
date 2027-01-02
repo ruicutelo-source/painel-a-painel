@@ -1,0 +1,45 @@
+OK    base de dados própria ligada Chrome/113
+OK    3D funciona 
+OK    armário de exemplo 
+OK    nada fica no navegador 
+OK    guardar com nome 
+OK    calculadora 
+OK    botão voltar fecha a calculadora 
+OK    fita métrica mede 834 mm
+OK    marca guardada 
+OK    botão voltar fecha a folha 
+OK    cópia automática em Documentos Copia de tudo 2027-01-02.json
+OK    a cópia tem os 2 projetos 
+OK    a marca continua lá 
+OK    depois de fechar à força está tudo 
+OK    limpar o Chrome não apaga nada Success
+OK    doze exportações seguidas 
+Warning: Activity not started, its current task has been brought to the front
+Failed to write while dumping service activity: Broken pipe
+OK    com o PDF aberto, o ícone volta à app 
+OK    ficheiro com o nome escolhido 
+OK    PDF, CSV e cópia em Transferências 
+OK    nomes repetidos mantêm a terminação 
+/sdcard/Download/Painel a Painel/: 16 files pulled, 0 skipped. 4.8 MB/s (503724 bytes in 0.099s)
+OK    app limpa 
+OK    cópia reposta Cópia reposta: 2 projetos novos, 0 atualizados.
+OK    mover 20 mm por números → 20 mm
+OK    puxadores em todas 6
+OK    dobradiças com um toque 8
+OK    ferragens na base de dados 
+OK    porta criada solta 
+OK    dobradiças na porta escolhida 
+OK    dobradiças rodam com a porta 
+OK    recorte redondo no painel 
+OK    recorte muda de forma 
+OK    dedo demorado em #pilula 
+OK    dedo demorado em [data-ac=ferragens] 
+OK    dedo demorado em #cena canvas 
+OK    projeto enorme grava e lê igual 2751328
+Failed to write while dumping service activity: Broken pipe
+OK    Sair fecha a app 
+OK    volta à lista, com tudo guardado 
+OK    abre um móvel da lista 
+OK    instalar por cima mantém os projetos 3
+OK    sem falhas no registo 
+0 falhas

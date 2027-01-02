@@ -1,0 +1,2 @@
+total 8
+-rwxrwx--- 1 u0_a170 media_rw 3186 2027-01-02 09:07 Copia de tudo 2027-01-02.json
