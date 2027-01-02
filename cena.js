@@ -1,7 +1,7 @@
 /* Desenho em 3D e toque. Trabalha em metros; os painéis vêm em mm. */
 (function () {
   const M = window.Motor, K = 0.001;
-  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoFita, aoRodar }) {
+  window.Cena = function (casa, { aoEscolher, aoMover, aoLargar, aoTracar, aoFita, aoRodar, aoFerr }) {
     let rend;
     try { rend = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
     casa.prepend(rend.domElement);
@@ -40,6 +40,7 @@
     const desenha = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; agora(); }); };
     function agora() {
       const w = casa.clientWidth, h = casa.clientHeight; if (!w || !h) return;
+      const tb = aFoto ? 0 : alto('ferrag'); for (const k of [camP, camO]) { if (tb) k.setViewOffset(w, h, 0, tb / 2 - 14, w, h); else if (k.view) k.clearViewOffset(); } // com o tabuleiro aberto, o móvel sobe para a parte livre
       if (plana) {
         const m = dist * TG, d = { Frente: [0, 0, 60], Lado: [60, 0, 0], Topo: [0, 60, 0] }[plana];
         camO.top = m; camO.bottom = -m; camO.right = m * w / h; camO.left = -camO.right; camO.updateProjectionMatrix();
@@ -207,7 +208,7 @@
       const px = v => { const o = v.clone().project(cam); return { x: (o.x + 1) / 2 * w, y: (1 - o.y) / 2 * h }; }, ct = new THREE.Vector3(...M.EIXOS.map(a => (l[a].min + l[a].max) / 2 * K)), c0 = px(ct);
       let topo = c0.y, dir = c0.x;
       for (const i of ['min', 'max']) for (const j of ['min', 'max']) for (const k of ['min', 'max']) { const o = px(new THREE.Vector3(l.x[i] * K, l.y[j] * K, l.z[k] * K)); topo = Math.min(topo, o.y); dir = Math.max(dir, o.x); }
-      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (Math.max(alto(plana ? 'desop' : 'baixo'), alto('rolo')) + alto('acoes')) - 34; // zona sem botões
+      const livres = [], cimo = plana ? barra() + 24 : 76, fundo = h - (Math.max(alto(plana ? 'desop' : 'baixo'), alto('rolo'), alto('ferrag')) + alto('acoes')) - 34; // zona sem botões
       const olha = cam.getWorldDirection(new THREE.Vector3()), poeX = v => Math.max(22, Math.min(w - 22, v)), poeY = v => Math.max(cimo, Math.min(fundo, v));
       let ladoZ = 0;
       for (const a of ['y', 'z', 'x']) {
@@ -228,6 +229,31 @@
       for (let i = 0; i < 6 && livres.some(([x, y]) => Math.hypot(x - gx, y - gy) < 48); i++) { if (gy + 50 < fundo) gy += 50; else if (gx + 50 < w - 26) gx += 50; else gx -= 50; }
       gira.style.transform = `translate(${gx - 24}px,${gy - 24}px)`;
     }
+    /* ferragens: caixas e cilindros, todos feitos das mesmas duas formas */
+    const gCx = new THREE.BoxGeometry(1, 1, 1), gCl = new THREE.CylinderGeometry(1, 1, 1, 20), tintas = new Map(); let fmalhas = [];
+    const tinta = c => { if (!tintas.has(c)) tintas.set(c, new THREE.MeshLambertMaterial({ fog: false, color: c })); return tintas.get(c); };
+    function poeFerragens() {
+      for (const m of fmalhas) grupo.remove(m); fmalhas = []; const sitio = new Map(malhas.map(m => [m.userData.id, m]));
+      for (const f of est.ferragens || []) {
+        const h = sitio.get(f.p), p = h && est.pecas.find(q => q.id === f.p); if (!h) continue; const w = M.centro(p), d = ['x', 'y', 'z'].map(a => h.position[a] - w[a] * K), vS = new THREE.Vector3(...f.S), vT = new THREE.Vector3(...f.T), vN = new THREE.Vector3(...f.N);
+        for (const q of f.formas) {
+          const cx = q.f === 'b', m = new THREE.Mesh(cx ? gCx : gCl, tinta(f.id === est.fsel ? SEL : q.c || f.cor)); let eixosM = [vS, vT, vN], t = cx ? q.d : null;
+          if (!cx) { eixosM = q.e === 's' ? [vT, vS, vN] : q.e === 't' ? [vS, vT, vN] : [vS, vN, vT]; t = [q.r, q.h, q.r]; }
+          const [a, b, c] = eixosM.map(z => z.clone()); if (a.clone().cross(b).dot(c) < 0) c.negate(); // as formas são simétricas: só se evita que fiquem do avesso
+          m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, c)); m.scale.set(...t.map(z => Math.max(0.2, z) * K));
+          m.position.set(...[0, 1, 2].map(i => (f.o[i] + f.S[i] * q.o[0] + f.T[i] * q.o[1] + f.N[i] * q.o[2]) * K + d[i])); m.userData.f = f.id; m.castShadow = !plana && !h.userData.passa; grupo.add(m); fmalhas.push(m);
+        }
+      }
+    }
+    const raioEm = (x, y) => { const r = rend.domElement.getBoundingClientRect(); cam.updateMatrixWorld(); raio.setFromCamera({ x: (x - r.left) / r.width * 2 - 1, y: 1 - (y - r.top) / r.height * 2 }, cam); };
+    function pertoF(e, folga, serve) { // ferragem debaixo do dedo, ou até «folga» píxeis ao lado
+      if (!fmalhas.length || est.sep) return null; const ps = [[0, 0]]; for (const k of [0.5, 1]) for (let i = 0; i < 8; i++) ps.push([Math.cos(i * Math.PI / 4) * folga * k, Math.sin(i * Math.PI / 4) * folga * k]);
+      for (const [dx, dy] of ps) { raioEm(e.clientX + dx, e.clientY + dy); const h = raio.intersectObjects(serve ? fmalhas.filter(m => serve(m.userData.f)) : fmalhas)[0]; if (!h) continue; const t = plana ? null : raio.intersectObjects(malhas).find(z => !z.object.userData.passa); if (!t || t.distance > h.distance - 0.001) return h.object.userData.f; }
+      return null;
+    }
+    function planoF(f) { // plano em que a ferragem anda: o da face do painel, ou de frente para quem olha se a face estiver de perfil
+      const o = new THREE.Vector3(...f.o).multiplyScalar(K), n = new THREE.Vector3(...f.N), olha = cam.getWorldDirection(new THREE.Vector3()); return new THREE.Plane().setFromNormalAndCoplanarPoint(Math.abs(n.dot(olha)) > 0.35 ? n : olha, o);
+    }
     function mostra(novo) {
       est = { ...est, ...novo };
       for (const m of malhas) { grupo.remove(m); m.geometry.dispose(); m.material.dispose(); m.children[0].geometry.dispose(); m.children[0].material.dispose(); }
@@ -247,6 +273,7 @@
         if (M.inclinado(p)) m.rotation[p.ang.eixo] = p.ang.g * Math.PI / 180;
         m.castShadow = !clara && !plana; m.receiveShadow = !plana; m.userData.id = p.id; m.userData.passa = clara || p.id === '_traco'; if (plana && sel) m.renderOrder = 2; grupo.add(m); malhas.push(m);
       }
+      poeFerragens();
       { const a = Math.max(lim.x.tam || 1, lim.y.tam || 1, lim.z.tam || 1) * K, c = sol.shadow.camera; sol.target.position.set(meio.x * K, meio.y * K, meio.z * K); sol.position.copy(sol.target.position).add(new THREE.Vector3(1.25, 1.5, 0.55).multiplyScalar(a * 1.6)); c.left = c.bottom = -a * 1.5; c.right = c.top = a * 1.5; c.near = 0.01; c.far = a * 7; c.updateProjectionMatrix(); if (Math.abs(a - tamSol) > tamSol * 0.1) { tamSol = a; if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } } /* outro móvel: sombra feita de novo */ }
       desenha();
     }
@@ -254,10 +281,12 @@
       const lim = M.limites(est.pecas) || { x: { min: 0, max: 800, tam: 800 }, y: { min: 0, max: 800, tam: 800 }, z: { min: 0, max: 400, tam: 400 } };
       alvo.set((lim.x.min + lim.x.max) / 2 * K, (lim.y.min + lim.y.max) / 2 * K, (lim.z.min + lim.z.max) / 2 * K);
       const asp = Math.min(1, casa.clientWidth / casa.clientHeight);
-      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.35, (H - 350) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
+      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.25, (H - (alto('ferrag') ? 300 + alto('ferrag') : 350)) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
       const r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
-      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(0.6, (casa.clientHeight - 150) / casa.clientHeight)); desenha();
+      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(alto('ferrag') ? 0.25 : 0.6, (casa.clientHeight - (alto('ferrag') ? 225 : 150) - alto('ferrag')) / casa.clientHeight)); desenha();
     }
+    let antesT = null; // enquadramento de antes de abrir o tabuleiro
+    function arruma(abre) { if (abre) { if (!antesT) antesT = [dist, alvo.clone(), plana]; enquadra(); } else if (antesT) { if (antesT[2] === plana) { dist = antesT[0]; alvo.copy(antesT[1]); desenha(); } else enquadra(); antesT = null; } }
     const VISTAS = { '3D': [0.6, 0.3], Frente: [0, 0], Lado: [Math.PI / 2, 0], Topo: [0, 1.5607] };
     const vista = n => { [azim, elev] = VISTAS[n]; enquadra(); };
     // entra (com o nome da vista) ou sai (null) da vista plana de desenho
@@ -270,6 +299,7 @@
 
     /* toque: um dedo roda, dois aproximam e deslocam */
     let espera = 0, demorou = false, toque0 = { x: 0, y: 0 }, longe = 0; // dedo parado em cima de um painel: junta-o à escolha
+    let arrF = null; // ferragem que está a ser arrastada
     let pontaF = null; // ponta da fita que está a ser arrastada
     const dedos = new Map(), raio = new THREE.Raycaster(); let virado = 1, andou = 0, ini = null, arr = null, ultimo = null;
     const alvos = e => {
@@ -298,6 +328,11 @@
         if (dedos.size === 1 && m) { const d = z => { const o = noPx(z); return Math.hypot(o.x - (e.clientX - r.left), o.y - (e.clientY - r.top)); }, da = d(m.a), db = d(m.b); if (Math.min(da, db) < 26) pontaF = da < db ? 'a' : 'b'; }
         ini = dedos.size === 2 ? dois() : null; return;
       }
+      if (dedos.size > 1 && arrF) { arrF = null; aoFerr('larga', false); }
+      if (dedos.size === 1 && est.fsel && e.button === 0 && pertoF(e, 20) === est.fsel) { // a ferragem escolhida agarra-se diretamente
+        const f = est.ferragens.find(z => z.id === est.fsel), pl = planoF(f), q = new THREE.Vector3(); raioEm(e.clientX, e.clientY); if (raio.ray.intersectPlane(pl, q)) { arrF = { pl, d: new THREE.Vector3(...f.o).multiplyScalar(K).sub(q) }; clearTimeout(espera); demorou = false; ini = null; return; }
+      }
+      if (est.mao) { clearTimeout(espera); demorou = false; ini = dedos.size === 2 ? dois() : null; return; }
       if (dedos.size === 1 && plana && est.ferr) traco = ponto(e);
       else if (dedos.size === 1 && !est.sep) { // o painel escolhido (ou os unidos a ele) agarra-se diretamente
         const pt = plana && ponto(e), h = plana ? (planos(e).some(q => q.id === est.sel || (est.varios && est.varios.has(q.id))) ? { point: new THREE.Vector3(pt.x * K, pt.y * K, pt.z * K) } : null) : (q => q && (q.object.userData.id === est.sel || (est.varios && est.varios.has(q.object.userData.id))) ? q : null)(alvos(e)[0]);
@@ -317,6 +352,7 @@
       const d = dedos.get(e.pointerId); if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy); longe = dedos.size > 1 ? 99 : Math.max(longe, Math.hypot(e.clientX - toque0.x, e.clientY - toque0.y)); d.x = e.clientX; d.y = e.clientY;
       if (pontaF && dedos.size === 1) { if (longe > 6) { const m = est.medidas.find(z => z.viva), g = agarra(e, m[pontaF === 'a' ? 'b' : 'a']); if (g) aoFita(pontaF, g); } return; }
+      if (arrF) { const q = new THREE.Vector3(); raioEm(e.clientX, e.clientY); if (longe > 6 && raio.ray.intersectPlane(arrF.pl, q)) { q.add(arrF.d); aoFerr('mover', { x: q.x / K, y: q.y / K, z: q.z / K }); } return; }
       if (traco) { if (longe > 12) aoTracar({ de: traco, ate: ponto(e), tol: 14 * mmPx(), toque: false, fim: false }); return; }
       if (arr) {
         alvos(e); const q = new THREE.Vector3();
@@ -337,6 +373,11 @@
         if (k >= 0) return aoFita('pega', est.medidas[k].i);
         return aoFita('toque', agarra(e, meia ? viva.a : null));
       }
+      if (arrF) { arrF = null; aoFerr('larga', longe > 6 && !cancela); return; }
+      if (est.mao || (!dedos.size && !traco && !cancela && !demorou && longe <= 12 && !est.multi && !est.pintar)) {
+        const so = !dedos.size && !cancela && longe <= 12, f = so && pertoF(e, est.mao ? 14 : 6, est.mao && est.mao.serve); if (f) { if (arr) { arr = null; aoLargar(false); } return aoFerr('pega', f); }
+        if (est.mao) { if (!so) return; raioEm(e.clientX, e.clientY); const vis = new Set(), l = []; for (const h of raio.intersectObjects(malhas)) { const id = h.object.userData.id; if (!vis.has(id)) { vis.add(id); l.push({ p: id, v: { x: h.point.x / K, y: h.point.y / K, z: h.point.z / K } }); } } const d = raio.ray.direction; return aoFerr('toque', { l, d: { x: d.x, y: d.y, z: d.z } }); }
+      }
       if (traco) {
         const de = traco, toque = longe <= 12, h = toque && !cancela ? planos(e) : [], t = h.find(q => q.topo && q.d <= 9 * mmPx()); traco = null;
         // com uma ferramenta de desenho ligada, um toque em cima de um painel escolhe-o
@@ -355,18 +396,20 @@
     const ro = new ResizeObserver(() => { const w = casa.clientWidth, h = casa.clientHeight; if (!w || !h) return; rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); agora(); });
     ro.observe(casa);
 
+    let aFoto = false;
     function foto() {
+      const dentro0 = est.dentro; aFoto = true;
       const g = [azim, elev, dist, alvo.clone(), plana], sel = est.sel, sep = est.sep, w = casa.clientWidth, h = casa.clientHeight;
       plana = null; cam = camP; folha.visible = false; cena.background = new THREE.Color('#ffffff');
       rend.setSize(1000, 750, false); camP.aspect = 4 / 3; camP.updateProjectionMatrix(); [azim, elev] = VISTAS['3D'];
-      mostra({ sel: null, sep: 0, semChao: true });
+      const fsel = est.fsel; mostra({ dentro: est.mao || est.fsel ? false : dentro0, sel: null, fsel: null, sep: 0, semChao: true });
       const lim = M.limites(est.pecas), r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
       alvo.set((lim.x.min + lim.x.max) / 2 * K, (lim.y.min + lim.y.max) / 2 * K, (lim.z.min + lim.z.max) / 2 * K); dist = r / Math.sin(FOV / 2 * Math.PI / 180) * 1.02;
       agora(); const u = rend.domElement.toDataURL('image/jpeg', 0.9);
-      cena.background = null; [azim, elev, dist] = g; alvo.copy(g[3]); plana = g[4]; cam = plana ? camO : camP; folha.visible = !!plana;
-      rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); mostra({ sel, sep, semChao: false }); return u;
+      aFoto = false; cena.background = null; [azim, elev, dist] = g; alvo.copy(g[3]); plana = g[4]; cam = plana ? camO : camP; folha.visible = !!plana;
+      rend.setSize(w, h, false); camP.aspect = w / h; camP.updateProjectionMatrix(); mostra({ dentro: dentro0, sel, fsel, sep, semChao: false }); return u;
     }
-    return { mostra, enquadra, vista, desenhar, get angulos() { return { azim, elev, cima: cam.up.toArray() }; },
+    return { mostra, arruma, get ferragens() { return fmalhas; }, enquadra, vista, desenhar, get angulos() { return { azim, elev, cima: cam.up.toArray() }; },
       get pegas() { return pegas.filter(g => !g.d.hidden).map(g => { const q = g.d.getBoundingClientRect(); return { a: g.a, x: q.left + 22, y: q.top + 22 }; }); },
       noEcra(x, y, z) { const v = new THREE.Vector3(x * K, y * K, z * K).project(cam), q = c.getBoundingClientRect(); return { x: q.left + (v.x + 1) / 2 * q.width, y: q.top + (1 - v.y) / 2 * q.height }; },
       vistas: Object.keys(VISTAS), foto, eixoVista, get gira() { const q = gira.getBoundingClientRect(); return gira.hidden ? null : { x: q.left + 24, y: q.top + 24 }; }, get malhas() { return malhas; }, ecra(id) { const m = malhas.find(q => q.userData.id === id), v = m.position.clone().project(cam), r = c.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; } };
