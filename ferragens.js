@@ -23,9 +23,20 @@
   const perna = (rTopo, rPe, prato, c) => H => [b(0, 0, 3, prato, prato, 6, c), cil(0, 0, H / 2, rTopo, H - 8, 'n', c), cil(0, 0, H - 5, rPe, 10, 'n', c || PLA)];
   const NIV = { 100: [98, 115], 120: [118, 135], 150: [148, 165] };
 
+  /* recortes: pontos da forma, com o centro em (0, 0); L ao longo de s, A ao longo de t */
+  const roda4 = (L, A, r, N) => { const o = [], q = Math.min(r, L / 2, A / 2); for (const [x, y, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= N; i++) { const g = (a + i / N) * Math.PI / 2; o.push([x * (L / 2 - q) + q * Math.cos(g), y * (A / 2 - q) + q * Math.sin(g)]); } return o; };
+  const RET = (L, A) => [[-L / 2, -A / 2], [L / 2, -A / 2], [L / 2, A / 2], [-L / 2, A / 2]];
+  const PF = { red: L => Array.from({ length: 56 }, (_, i) => [L / 2 * Math.cos(i * Math.PI / 28), L / 2 * Math.sin(i * Math.PI / 28)]), oval: (L, A) => Array.from({ length: 56 }, (_, i) => [L / 2 * Math.cos(i * Math.PI / 28), A / 2 * Math.sin(i * Math.PI / 28)]), ret: RET, arr: (L, A, R) => R > 0.2 ? roda4(L, A, R, 10) : RET(L, A), tri: (L, A) => [[-L / 2, -A / 2], [L / 2, -A / 2], [0, A / 2]] };
+  const mini = (pf, a, c2, c3) => { const MD = '#d9bd8c'; return () => [b(0, 0, -6, 130, 100, 12, MD), { f: 'p', pts: PF[pf](a, c2, c3), h: 1, o: [0, 0, 0.6], c: '#3b4a4e' }]; };
   const PX = [96, 128, 160, 192, 224, 320, 480];
   const I = (k, fam, nome, onde, o) => ({ k, fam, nome, onde, ...o });
   const ITENS = [
+    /* Recortes: buracos no painel. f.dim = [largura, altura, raio] em mm */
+    I('rec-red', 'Recortes', 'Redondo', 'recorte', { pf: 'red', dim: [60, 60], cps: ['Diâmetro'], ms: [['x', '']], d: 'x', forma: mini('red', 62) }),
+    I('rec-ret', 'Recortes', 'Quadrado ou retângulo', 'recorte', { pf: 'ret', dim: [100, 100], cps: ['Largura', 'Altura'], ms: [['x', '']], d: 'x', forma: mini('ret', 76, 52) }),
+    I('rec-tri', 'Recortes', 'Triângulo', 'recorte', { pf: 'tri', dim: [100, 100], cps: ['Largura', 'Altura'], ms: [['x', '']], d: 'x', forma: mini('tri', 74, 62) }),
+    I('rec-arr', 'Recortes', 'Cantos redondos', 'recorte', { pf: 'arr', dim: [200, 100, 20], cps: ['Largura', 'Altura', 'Raio'], ms: [['x', '']], d: 'x', forma: mini('arr', 84, 54, 16) }),
+    I('rec-oval', 'Recortes', 'Oval', 'recorte', { pf: 'oval', dim: [120, 70], cps: ['Largura', 'Altura'], ms: [['x', '']], d: 'x', forma: mini('oval', 88, 50) }),
     /* Puxadores: m = distância entre furos */
     I('pux-barra', 'Puxadores', 'Barra redonda Ø12', 'frente', { ms: mm(PX), d: '160', cc: 1, comp: m => m + 60, forma: m => asa(12, 35, 60, true)(m) }),
     I('pux-asa', 'Puxadores', 'Asa em D', 'frente', { ms: mm(PX.slice(0, 6)), d: '160', cc: 1, comp: m => m + 14, forma: m => asa(10, 37, 14)(m) }),
@@ -98,11 +109,25 @@
     I('grelha', 'Fechos e acessórios', 'Grelha de ventilação', 'livre', { nota: 'Para colunas de frigorífico e forno. O recorte faz-se pela medida da grelha comprada.', ms: [['250', '250 × 60'], ['480', '480 × 80']], d: '250', comp: m => m, larg: m => m > 300 ? 80 : 60, acaba: 1, forma: m => { const h = m > 300 ? 80 : 60, o = [b(0, 0, 1.5, m, h, 3)]; for (let i = -2; i <= 2; i++) o.push(b(0, i * h / 6, 3.2, m - 16, h / 14, 1, ESC)); return o; } })
   ];
   const FAMILIAS = [...new Set(ITENS.map(i => i.fam))], item = k => ITENS.find(i => i.k === k);
+  const ehRec = f => { const it = item(f.k); return !!it && it.onde === 'recorte'; }, dimDe = f => f.dim || item(f.k).dim;
+  const textoRec = f => { const [L, A, R] = dimDe(f).map(M.mostra), k = item(f.k).pf; return k === 'red' ? 'redondo Ø' + L : ({ ret: L === A ? 'quadrado ' : 'retangular ', tri: 'triangular ', arr: 'de cantos redondos ', oval: 'oval ' })[k] + L + ' × ' + A + (k === 'arr' ? ', raio ' + R : ''); };
+  const PC = () => raiz.polygonClipping || (typeof require !== 'undefined' ? require('./lib/polygon-clipping.umd.min.js') : null), r3 = v => Math.round(v * 1000) / 1000;
+  function pontosRec(f, p) { const q = lugar(f, p), a = f.fs || 1, c = f.ft || 1; return PF[item(f.k).pf](...dimDe(f)).map(([s, t]) => { const x = s * a, y = t * c; return [r3(q.u + (f.r ? y : x)), r3(q.v + (f.r ? x : y))]; }); }
+  // recortes de um painel; «partes» é o que fica mesmo dentro dele
+  function recortes(proj, p) {
+    const fs = (proj.ferr || []).filter(f => f.p === p.id && ehRec(f)); if (!fs.length) return []; const cx = [[[0, 0], [p.c, 0], [p.c, p.l], [0, p.l]]];
+    return fs.map(f => { const pts = pontosRec(f, p), q = lugar(f, p); let partes = []; try { partes = PC().intersection(cx, [pts]).map(z => z[0].slice(0, -1)); } catch (e) { partes = [pts]; } const inteiro = pts.every(([u, v]) => u >= 0 && v >= 0 && u <= p.c && v <= p.l); return { f, p, pts, partes, inteiro, u: r1(q.u), v: r1(q.v), texto: textoRec(f), red: item(f.k).pf === 'red', d: dimDe(f)[0] }; }).filter(z => z.partes.length);
+  }
+  const guardados = new Map();
+  function contorno(proj, p) { // o painel já com os buracos: [[fora, buraco, buraco…], …] ou null se não tem recortes
+    const rs = recortes(proj, p); if (!rs.length) return null; const k = JSON.stringify([p.c, p.l, rs.map(r => r.pts)]); if (guardados.has(k)) return guardados.get(k); if (guardados.size > 120) guardados.clear();
+    let o = null; try { o = PC().difference([[[0, 0], [p.c, 0], [p.c, p.l], [0, p.l]]], ...rs.map(r => [r.pts])).map(z => z.map(a => a.slice(0, -1))); if (!o.length) o = null; } catch (e) { o = null; } guardados.set(k, o); return o;
+  }
   const temAcab = it => it.fam === 'Puxadores' || !!it.acaba;
   const medida = (it, m) => (it.ms.find(x => x[0] === m) || it.ms.find(x => x[0] === it.d) || it.ms[0]);
   const num = m => { const v = parseFloat(m); return isNaN(v) ? 0 : v; };
   function nome(f, L) {
-    const it = item(f.k), t = medida(it, f.m)[1].replace(/^[A-Z](?=[a-zà-ú])/, c => c.toLowerCase()), ac = temAcab(it) && f.ac ? ', ' + f.ac.toLowerCase() : '';
+    if (ehRec(f)) return 'Recorte ' + textoRec(f); const it = item(f.k), t = medida(it, f.m)[1].replace(/^[A-Z](?=[a-zà-ú])/, c => c.toLowerCase()), ac = temAcab(it) && f.ac ? ', ' + f.ac.toLowerCase() : '';
     const p = { Puxadores: /^Botão/.test(it.nome) ? '' : 'Puxador: ', Dobradiças: 'Dobradiça: ', Corrediças: 'Corrediça: ', 'Pés e rodas': /^Rod/.test(it.nome) ? '' : 'Pé: ' }[it.fam] || '', n = p ? p + it.nome.replace(/^(De |[A-Z](?=[a-zà-ú]))/, c => c.toLowerCase()) : it.nome;
     return it.varao ? n + ' a ' + M.mostra(L) + ' mm' + ac : it.perfil || it.k === 'led' ? n + ' a ' + M.mostra(L) + ' mm' + ac : n + (/^(À medida|À toda|par$|par de|um de)/.test(t) ? '' : ', ' + t) + ac;
   }
@@ -143,6 +168,7 @@
     const p = proj.pecas.find(q => q.id === f.p), it = item(f.k); if (!p || p.oculta || !it) return null;
     const q = lugar(f, p), x = eixos(p), dc = M.dirDe(p, x.c), dl = M.dirDe(p, x.l), de = M.dirDe(p, x.e), s = f.face === 'B' ? -1 : 1, v = o => [o.x, o.y, o.z], o = v(mundo(p, f.face, q.u, q.v, 0));
     const c = { p, e: p.e, s: f.s || 1, L: it.onde === 'entre' ? ateLado(proj, p, f) : 0 }; if (it.onde === 'entre' && !c.L) return null;
+    if (it.onde === 'recorte') return { id: f.id, p: p.id, o, S: v(f.r ? dl : dc).map(z => z * (f.fs || 1)), T: v(f.r ? dc : dl).map(z => z * (f.ft || 1)), N: v(de).map(z => z * s), formas: [{ f: 'p', pts: PF[it.pf](...dimDe(f)), h: p.e + 2, o: [0, 0, -p.e / 2] }], cor: MET, rec: true };
     const m = it.onde === 'fundo' ? altura(f, p) : num(medida(it, f.m)[0]);
     return { id: f.id, p: p.id, o, S: v(f.r ? dl : dc).map(z => z * (f.fs || 1)), T: v(f.r ? dc : dl).map(z => z * (f.ft || 1)), N: v(de).map(z => z * s), formas: it.forma(m, c), cor: temAcab(it) ? AC[f.ac] || AC.Inox : MET };
   }
@@ -221,6 +247,10 @@
       return { tira: donos(proj, [p.id], 'Prateleiras').filter(i => (proj.ferr.find(f => f.id === i) || {}).k === 'sup-5'), novas, mexe: p.funcao === 'movel' ? [] : [{ id: p.id, funcao: 'movel' }], aviso: '«' + p.nome + '» passou a prateleira móvel, com furos em três alturas.' };
     },
     debaixo(it, o) { const p = o.t.p; if (p.tipo !== 'horizontal' || p.grupo) return { erro: 'Toque numa prateleira ou num tampo.' }; return { tira: (o.proj.ferr || []).filter(f => f.p === p.id && f.k === it.k).map(f => f.id), novas: [novo(it, o.m, o.ac, p, 'B', p.c / 2, p.l - Math.min(40, p.l / 2))] }; },
+    recorte(it, o) { // buraco onde se tocar, ou ao meio do painel
+      const { t, m } = o, p = t.p, q = t.v ? naFace(p, t.v) : { u: p.c / 2, v: p.l / 2 }, perto5 = x => Math.round(x / 5) * 5, dim = [...(o.dim || it.dim)], mx = Math.min(p.c, p.l) * 0.6; if (!o.dim && dim[0] > mx) { const k = mx / dim[0]; dim.forEach((z, i) => { dim[i] = Math.max(1, Math.round(z * k)); }); }
+      return { novas: [novo(it, m, null, p, 'A', t.v ? perto5(q.u) : q.u, t.v ? perto5(q.v) : q.v, { r: p.tipo === 'horizontal' ? 0 : 1, dim })] }; // largura sempre ao través, altura ao alto
+    },
     livre(it, o) {
       const { t, m, ac } = o, p = t.p, q = naFace(p, t.v), L = it.comp ? it.comp(num(m)) : 20, r = p.c >= p.l ? 0 : 1, fo = (x, tt, c) => c * 2 >= tt ? tt / 2 : Math.max(c, Math.min(tt - c, Math.round(x / 5) * 5));
       const W = it.larg ? it.larg(num(m)) : 20, du = (r ? W : L) / 2, dv = (r ? L : W) / 2; return { novas: [novo(it, m, ac, p, q.face, fo(q.u, p.c, Math.min(du, 400)), fo(q.v, p.l, Math.min(dv, 400)), { r })] };
@@ -257,9 +287,9 @@
   };
   function donosLevanta(proj, p) { const ls = laterais(proj, p).filter(Boolean).map(q => q.id), gs = new Set((proj.ferr || []).filter(f => ls.includes(f.p) && (item(f.k) || {}).onde === 'levanta' && (() => { const q = proj.pecas.find(z => z.id === f.p), y = q.y + lugar(f, q).u; return y > p.y && y < p.y + p.c; })()).map(f => f.g)); return (proj.ferr || []).filter(f => f.g && gs.has(f.g)).map(f => f.id); }
   const SERVE = { porta: p => p.funcao === 'porta', levanta: p => p.funcao === 'porta', gaveta: p => !!p.grupo, naGaveta: p => !!p.grupo, prateleira: p => p.tipo === 'horizontal' && fixo(p) && p.funcao !== 'costas', debaixo: p => p.tipo === 'horizontal' && fixo(p) };
-  function coloca(k, m, ac, toques, dir, proj, furacao, olho) {
+  function coloca(k, m, ac, toques, dir, proj, furacao, olho, dim) {
     const it = item(k), dentroVao = ['entre', 'base'].includes(it.onde);
-    const faz = (pt, t) => REGRAS[it.onde](it, { proj, t, m, ac, pt, furacao });
+    const faz = (pt, t) => REGRAS[it.onde](it, { proj, t, m, ac, pt, furacao, dim });
     const procura = () => { // o dedo passou pelo vão sem tocar em nada, ou bateu numa borda: segue-se o olhar até um vão
       const lm = olho && dir && M.limites(proj.pecas.filter(p => !p.oculta)); if (!lm) return null; const d0 = Math.hypot(...E.map(a => (lm[a].min + lm[a].max) / 2 - olho[a])), r = Math.hypot(...E.map(a => lm[a].tam));
       for (let i = 0; i <= 400; i++) { const s = d0 - r + 2 * r * i / 400, pt = {}; for (const a of E) pt[a] = olho[a] + dir[a] * s; if (!E.every(a => pt[a] > lm[a].min && pt[a] < lm[a].max)) continue; const g = vao(proj, pt); if (!g.erro && pt.x > g.x0 && pt.x < g.x1 && pt.z < g.z1 && pt.z > g.z0) return pt; } return null;
@@ -275,7 +305,7 @@
     return faz(pt, t);
   }
   // numa porta ou gaveta já escolhida, sem tocar no desenho
-  const colocaEm = (k, m, ac, id, proj, furacao, lado) => { const p = proj.pecas.find(q => q.id === id); return REGRAS[item(k).onde](item(k), { proj, t: { p, v: null }, m, ac, furacao, lado, forca: true }); };
+  const colocaEm = (k, m, ac, id, proj, furacao, lado, dim) => { const p = proj.pecas.find(q => q.id === id); return REGRAS[item(k).onde](item(k), { proj, t: { p, v: null }, m, ac, furacao, lado, dim, forca: true }); };
   // de uma vez no móvel todo
   const TODOS = { frente: 1, porta: 1, gaveta: 1, prateleira: 1 };
   function emTodos(k, m, ac, proj, furacao) {
@@ -333,7 +363,7 @@
   }
   function limpa(l, troca) { // ferragens vindas de um ficheiro
     const n = v => { v = Number(v); return Number.isFinite(v) && Math.abs(v) < 1e5 ? v : 0; }, gs = new Map(), de = (v, o) => o.includes(v) ? v : o[0];
-    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.fs < 0 ? { fs: -1 } : {}), ...(f.ft < 0 ? { ft: -1 } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
+    return (Array.isArray(l) ? l : []).slice(0, 3000).filter(f => f && item(f.k) && troca.has(f.p)).map(f => { const it = item(f.k); if (f.g && !gs.has(f.g)) gs.set(f.g, nid()); return { id: nid(), k: it.k, m: medida(it, String(f.m))[0], ...(temAcab(it) ? { ac: AC[f.ac] ? f.ac : 'Inox' } : {}), p: troca.get(f.p), face: f.face === 'B' ? 'B' : 'A', r: f.r ? 1 : 0, ...(f.s ? { s: f.s < 0 ? -1 : 1 } : {}), ...(f.fs < 0 ? { fs: -1 } : {}), ...(f.ft < 0 ? { ft: -1 } : {}), ...(it.onde === 'recorte' ? { dim: it.dim.map((z, i) => Math.max(i > 1 ? 0 : 1, Math.min(5000, n(Array.isArray(f.dim) ? f.dim[i] : z) || (i > 1 ? 0 : z)))) } : {}), ...(f.g ? { g: gs.get(f.g) } : {}), au: de(f.au, ['i', 'f', 'm']), u: n(f.u), av: de(f.av, ['i', 'f', 'm']), v: n(f.v) }; });
   }
   const interior = it => !!it.dentro || ['entre', 'base', 'correr', 'naGaveta'].includes(it.onde);
   function move(proj, id, u, v, passo) {
@@ -342,7 +372,8 @@
     proj.ferr = proj.ferr.map(x => { if (x.id !== id && !(f.g && x.g === f.g)) return x; const o = proj.pecas.find(z => z.id === x.p); return o && (x.id === id || (o.c === p.c && o.l === p.l)) ? pousa(x, o, nu, nv) : x; });
   }
   const LADO = { lateral: [['de baixo', 'de cima'], ['de trás', 'da frente']], horizontal: [['da esquerda', 'da direita'], ['de trás', 'da frente']], frontal: [['de baixo', 'de cima'], ['da esquerda', 'da direita']] };
-  const onde = (f, p) => { const q = lugar(f, p); return [[q.u, p.c], [q.v, p.l]].map(([x, t], i) => ({ lados: LADO[p.tipo][i], ini: r1(x), fim: r1(t - x), meio: Math.abs(x - t / 2) < 0.6 })); };
+  // nos recortes com lados mede-se até à borda do buraco; nas outras peças, até ao centro
+  const onde = (f, p) => { const q = lugar(f, p), pts = ehRec(f) && item(f.k).pf !== 'red' ? pontosRec(f, p) : null, h = [0, 1].map(i => pts ? (Math.max(...pts.map(z => z[i])) - Math.min(...pts.map(z => z[i]))) / 2 : 0); return [[q.u, p.c], [q.v, p.l]].map(([x, t], i) => ({ lados: LADO[p.tipo][i], h: h[i], ini: r1(x - h[i]), fim: r1(t - x - h[i]), meio: Math.abs(x - t / 2) < 0.6 })); };
 
   /* ---- furos e lista de compras ---- */
   function furos(f, p) {
@@ -353,7 +384,7 @@
   function lista(proj) { // nome -> quantidade; pares contam uma vez
     const r = {}, vistos = new Set(), mais = (n, q) => { r[n] = (r[n] || 0) + q; };
     for (const f of proj.ferr || []) {
-      const p = proj.pecas.find(q => q.id === f.p), it = item(f.k); if (!p || !it) continue;
+      const p = proj.pecas.find(q => q.id === f.p), it = item(f.k); if (!p || !it || it.onde === 'recorte') continue;
       if (f.g) { if (vistos.has(f.g)) continue; vistos.add(f.g); }
       const L = it.varao ? ateLado(proj, p, f) : it.perfil ? p.l : it.k === 'led' ? p.c - 20 : 0, n = nome(f, L);
       mais(it.fam === 'Corrediças' ? n.replace(/^Corrediça: /, 'Par de corrediças: ') : it.fam === 'Parede' ? 'Par: ' + n.toLowerCase().replace('camar', 'Camar') : it.onde === 'levanta' ? n + (it.k === 'gas' ? ' (par)' : ' (conjunto)') : it.copo ? n + ', com calço' : n, 1);
@@ -369,14 +400,16 @@
     for (const q of it.forma(it.onde === 'fundo' ? Math.min(mt, 200) : it.cc ? Math.min(mt, 90) : it.onde === 'gaveta' ? 190 : mt, x)) {
       const c = q.c || cores, pts = []; let caras;
       if (q.f === 'b') { for (const i of [-1, 1]) for (const j of [-1, 1]) for (const l of [-1, 1]) pts.push(V([q.o[0] + i * q.d[0] / 2, q.o[1] + j * q.d[1] / 2, q.o[2] + l * q.d[2] / 2])); caras = [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]; }
+      else if (q.f === 'p') { const N = q.pts.length; for (const z of [-1, 1]) for (const [x, y] of q.pts) pts.push(V([q.o[0] + x, q.o[1] + y, q.o[2] + z * q.h / 2])); caras = [[...Array(N).keys()].map(i => i + N)]; }
       else { const N = 14, e = 'stn'.indexOf(q.e), [a, d] = [0, 1, 2].filter(i => i !== e); for (const z of [-1, 1]) for (let i = 0; i < N; i++) { const w = [...q.o]; w[e] += z * q.h / 2; w[a] += q.r * Math.cos(i * 2 * Math.PI / N); w[d] += q.r * Math.sin(i * 2 * Math.PI / N); pts.push(V(w)); } caras = [[...Array(N).keys()], [...Array(N).keys()].map(i => i + N), ...[...Array(N).keys()].map(i => [i, (i + 1) % N, (i + 1) % N + N, i + N])]; }
       const cen = [0, 1, 2].map(i => pts.reduce((s, z) => s + z[i], 0) / pts.length);
       for (const f of caras) { const w = f.map(i => pts[i]), g = [0, 1, 2].map(i => w.reduce((s, z) => s + z[i], 0) / w.length), u = w[1].map((z, i) => z - w[0][i]), v = w[2].map((z, i) => z - w[1][i]); let nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const t = Math.hypot(...nn) || 1; if (nn.reduce((s, z, i) => s + z * (g[i] - cen[i]), 0) < 0) nn = nn.map(z => -z); nn = nn.map(z => z / t);
-        if (nn[2] + 0.54 * nn[0] + 0.36 * nn[1] <= 0.001) continue; fs.push({ d: g[2] + 0.54 * g[0] + 0.36 * g[1], t: w.map(pj), c: tom(c, 0.66 + 0.4 * Math.max(0, nn[1]) + 0.24 * Math.max(0, nn[2])) }); }
+        if (nn[2] + 0.54 * nn[0] + 0.36 * nn[1] <= 0.001) continue; fs.push({ d: g[2] + 0.54 * g[0] + 0.36 * g[1] + (q.f === 'p' ? 500 : 0), t: w.map(pj), c: tom(c, 0.66 + 0.4 * Math.max(0, nn[1]) + 0.24 * Math.max(0, nn[2])) }); }
     }
     fs.sort((a, c) => a.d - c.d); const xs = fs.flatMap(f => f.t.map(z => z[0])), ys = fs.flatMap(f => f.t.map(z => z[1])), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, l = Math.max(w, h * 1.25), pad = l * 0.06, n1 = z => Math.round(z * 10) / 10;
     return `<svg viewBox="${n1(x0 + w / 2 - l / 2 - pad)} ${n1(y0 + h / 2 - l * 0.4 - pad)} ${n1(l + 2 * pad)} ${n1(l * 0.8 + 2 * pad)}" aria-hidden="true">${fs.map(f => `<polygon points="${f.t.map(z => z.map(n1).join(',')).join(' ')}" fill="${f.c}" stroke="#10282d" stroke-opacity=".35" stroke-width="${n1(l / 180)}"/>`).join('')}</svg>`;
   }
-  raiz.Ferragens = { ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, colocaEm, emTodos, TODOS, aplica, roda, empina, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
+  const rodada = f => { const z = { ...f, r: f.r ? 0 : 1 }, a = f.ft || 1, c = -(f.fs || 1); delete z.fs; delete z.ft; if (a < 0) z.fs = -1; if (c < 0) z.ft = -1; return z; }; // um quarto de volta
+  raiz.Ferragens = { recortes, contorno, ehRec, dimDe, rodada, ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, colocaEm, emTodos, TODOS, aplica, roda, empina, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
   if (typeof module !== 'undefined') module.exports = raiz.Ferragens;
 })(typeof window !== 'undefined' ? window : globalThis);

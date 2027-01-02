@@ -29,6 +29,17 @@
       const uv = g.attributes.uv, F = [[2, 1], [2, 1], [0, 2], [0, 2], [0, 1], [0, 1]];
       for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) { const [a, b] = F[f], u = uv.getX(i) * t[a], v = uv.getY(i) * t[b]; if (a === eixo) uv.setXY(i, v / 0.5, u / 1.4); else uv.setXY(i, u / 0.5, v / 1.4); }
     }
+    // painel com buracos: o contorno recortado, com a espessura dele
+    const EX = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+    function extrude(multi, h, troca) { const pt = ([a, b]) => troca ? new THREE.Vector2(b * K, a * K) : new THREE.Vector2(a * K, b * K); return new THREE.ExtrudeGeometry(multi.map(pol => { const s = new THREE.Shape(pol[0].map(pt)); s.holes = pol.slice(1).map(q => new THREE.Path(q.map(pt))); return s; }), { depth: h * K, bevelEnabled: false }); }
+    function furada(p, multi) {
+      const ac = M.eixoDe(p, 'c'), al = M.eixoDe(p, 'l'), ae = M.eixoDe(p, 'e'), troca = p.tipo !== 'lateral', g = extrude(multi, p.e, troca), v = a => new THREE.Vector3(...EX[a]);
+      g.translate(-(troca ? p.l : p.c) * K / 2, -(troca ? p.c : p.l) * K / 2, -p.e * K / 2); g.applyMatrix4(troca ? new THREE.Matrix4().makeBasis(v(al), v(ac), v(ae)) : new THREE.Matrix4().makeBasis(v(ac), v(al), v(ae))); return g;
+    }
+    function vesteUV2(g, t, eixo) { // veio ao longo do eixo pedido, em qualquer face
+      const P = g.attributes.position, Nn = g.attributes.normal, uv = g.attributes.uv, c = (i, a) => a === 0 ? P.getX(i) : a === 1 ? P.getY(i) : P.getZ(i);
+      for (let i = 0; i < P.count; i++) { const n = [Nn.getX(i), Nn.getY(i), Nn.getZ(i)].map(Math.abs), k = n.indexOf(Math.max(...n)), r = [0, 1, 2].filter(a => a !== k), com = r.includes(eixo) ? eixo : r[1], tr = r.find(a => a !== com); uv.setXY(i, (c(i, tr) + t[tr] / 2) / 0.5, (c(i, com) + t[com] / 2) / 1.4); }
+    }
     let tamSol = 0;
     const SEL = '#3b9be0', SELS = '#7fbdeb';
     folha.visible = false; cena.add(folha); // quadrícula de 100 mm
@@ -231,12 +242,16 @@
     }
     /* ferragens: caixas e cilindros, todos feitos das mesmas duas formas */
     const gCx = new THREE.BoxGeometry(1, 1, 1), gCl = new THREE.CylinderGeometry(1, 1, 1, 20), tintas = new Map(); let fmalhas = [];
+    const tRec = new THREE.MeshBasicMaterial({ color: SEL, transparent: true, opacity: 0.45, depthWrite: false, fog: false, side: THREE.DoubleSide });
     const tinta = c => { if (!tintas.has(c)) tintas.set(c, new THREE.MeshLambertMaterial({ fog: false, color: c })); return tintas.get(c); };
     function poeFerragens() {
-      for (const m of fmalhas) grupo.remove(m); fmalhas = []; const sitio = new Map(malhas.map(m => [m.userData.id, m]));
+      for (const m of fmalhas) { grupo.remove(m); if (m.userData.rec) m.geometry.dispose(); } fmalhas = []; const sitio = new Map(malhas.map(m => [m.userData.id, m]));
       for (const f of est.ferragens || []) {
         const h = sitio.get(f.p), p = h && est.pecas.find(q => q.id === f.p); if (!h) continue; const w = M.centro(p), d = ['x', 'y', 'z'].map(a => h.position[a] - w[a] * K), vS = new THREE.Vector3(...f.S), vT = new THREE.Vector3(...f.T), vN = new THREE.Vector3(...f.N);
         for (const q of f.formas) {
+          if (q.f === 'p') { // buraco: só se vê quando está escolhido, mas pode sempre tocar-se nele
+            const g = extrude([[q.pts]], q.h, false); g.translate(0, 0, -q.h * K / 2); const m = new THREE.Mesh(g, tRec); m.matrixAutoUpdate = false; m.matrix.makeBasis(vS, vT, vN).setPosition(...[0, 1, 2].map(i => (f.o[i] + f.N[i] * q.o[2]) * K + d[i])); m.userData.f = f.id; m.userData.rec = true; m.visible = f.id === est.fsel; m.renderOrder = 4; grupo.add(m); fmalhas.push(m); continue;
+          }
           const cx = q.f === 'b', m = new THREE.Mesh(cx ? gCx : gCl, tinta(f.id === est.fsel ? SEL : q.c || f.cor)); let eixosM = [vS, vT, vN], t = cx ? q.d : null;
           if (!cx) { eixosM = q.e === 's' ? [vT, vS, vN] : q.e === 't' ? [vS, vT, vN] : [vS, vN, vT]; t = [q.r, q.h, q.r]; }
           const [a, b, c] = eixosM.map(z => z.clone()); if (a.clone().cross(b).dot(c) < 0) c.negate(); // as formas são simétricas: só se evita que fiquem do avesso
@@ -265,9 +280,9 @@
         if (p.oculta) continue;
         const t = ['x', 'y', 'z'].map(a => M.tam(p, a) * K), sel = p.id === est.sel;
         const clara = est.dentro && (p.funcao === 'porta' || p.funcao === 'frente') && !sel, raioX = !!plana && !sel; // a desenhar, vê-se através dos painéis
-        const g = new THREE.BoxGeometry(...t), tipoG = p.id !== '_traco' && est.grao ? est.grao(p) : null; if (tipoG) vesteUV(g, t, ['x', 'y', 'z'].indexOf(M.eixoDe(p, p.veioL ? 'l' : 'c')));
+        const fura = est.contorno && p.id !== '_traco' ? est.contorno(p) : null, g = fura ? furada(p, fura) : new THREE.BoxGeometry(...t), tipoG = p.id !== '_traco' && est.grao ? est.grao(p) : null; if (tipoG) (fura ? vesteUV2 : vesteUV)(g, t, ['x', 'y', 'z'].indexOf(M.eixoDe(p, p.veioL ? 'l' : 'c')));
         const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ fog: false, map: tipoG ? grao(tipoG) : null, color: est.pintar && p.id !== '_traco' ? (est.cor(p) || '#ddccaa') : sel ? SEL : varios.has(p.id) ? SELS : (est.cor(p) || '#ddccaa'), transparent: clara || raioX, opacity: clara ? (est.mao || est.fsel ? 0.4 : 0.12) : raioX ? 0.55 : 1, depthWrite: !clara && !raioX, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ fog: false, color: est.pintar && (sel || varios.has(p.id)) ? '#1479d6' : maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
+        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, fura ? 20 : 1), new THREE.LineBasicMaterial({ fog: false, color: est.pintar && (sel || varios.has(p.id)) ? '#1479d6' : maus.has(p.id) ? '#ff2a1a' : tocam.has(p.id) ? '#1fd17a' : '#10282d' })));
         const f = (est.sep || 0) / 100 * 0.9;
         ['x', 'y', 'z'].forEach((a, i) => { const c = p[a] + M.tam(p, a) / 2; m.position[a] = (c + (c - meio[a]) * f + (p.funcao === 'costas' && a === 'z' ? -250 * f : 0)) * K; });
         if (M.inclinado(p)) m.rotation[p.ang.eixo] = p.ang.g * Math.PI / 180;
