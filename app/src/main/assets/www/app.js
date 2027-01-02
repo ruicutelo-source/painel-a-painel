@@ -105,10 +105,12 @@
           if (v[a] && iman) { // agarra às faces e aos centros dos vizinhos
             let m = tl, certo = Math.round(x / 5) * 5; const meio = q => (M.min(q, a) + M.max(q, a)) / 2;
             const prova = (f, k, custo) => { const dif = Math.abs(f - k - v[a]) + custo; if (dif < m) { m = dif; certo = f - k; } };
-            for (const q of outros) { 
+            const fr = a === 'z' ? antesArrasto.find(q => quais.has(q.id) && q.funcao === 'frente' && q.grupo) : null; // gaveta: é a face de trás da frente que encosta ao móvel
+            for (const q of outros) {
               // primeiro o que encosta mesmo, depois as faces à mesma altura, por fim o meio de um painel maior
               const frente = M.EIXOS.every(b => b === a || Math.min(meu[b].max + v[b], M.max(q, b)) - Math.max(meu[b].min + v[b], M.min(q, b)) > 0.5), i = M.min(q, a), s = M.max(q, a);
-              prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); prova(s, meu[a].max, tl * 0.2);
+              prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); if (!fr) prova(s, meu[a].max, tl * 0.2);
+              if (fr && q.tipo === 'lateral' && M.EIXOS.every(b => b === a || Math.min(M.max(fr, b) + v[b], M.max(q, b)) - Math.max(M.min(fr, b) + v[b], M.min(q, b)) > 0.5)) prova(s, M.min(fr, a), 0);
               if (M.tam(q, a) >= meu[a].tam) prova(meio(q), (meu[a].min + meu[a].max) / 2, tl * 0.35);
             }
             for (const m of marcasMundo(antesArrasto)) if (!quais.has(m.p) && Math.abs(m.b['xyz'.indexOf(a)] - m.a['xyz'.indexOf(a)]) > 0.5) { const f = m.b['xyz'.indexOf(a)]; prova(f, meu[a].min, 0); prova(f, meu[a].max, 0); prova(f, (meu[a].min + meu[a].max) / 2, tl * 0.3); } // as marcas da fita também agarram
