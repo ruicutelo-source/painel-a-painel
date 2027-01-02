@@ -156,7 +156,7 @@
     // Dobradiças de copo 35 mm
     for (const p of proj.pecas.filter(q => q.funcao === 'porta' && q.tipo === 'frontal' && !M.inclinado(q))) {
       const esq = p.abre !== 'dir', borda = esq ? p.x : p.x + p.l;
-      const lat = proj.pecas.filter(q => q.tipo === 'lateral' && !M.inclinado(q) && q.funcao === 'estrutura' && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
+      const lat = proj.pecas.filter(q => q.tipo === 'lateral' && !M.inclinado(q) && q.funcao === 'estrutura' && (Math.abs(max(q, 'z') - p.z) <= 3 || Math.abs(max(q, 'z') - p.z - p.e) <= 3) && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
         .sort((a, b) => Math.abs(a.x + a.e / 2 - borda) - Math.abs(b.x + b.e / 2 - borda))[0];
       if (p.e < 15) avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: a dobradiça de copo normal precisa de uns 15 mm ou mais. Use uma própria para porta fina.');
       if (!postas(p, i => i.fam === 'Puxadores' || i.k === 'toque').length) conta('Puxador', 1);
@@ -170,7 +170,7 @@
       let ys = Array.from({ length: n }, (_, i) => b + (p.c - 2 * b) * i / (n - 1));
       if (copos.length) ys = px.map(q => q.u).sort((a, c) => a - c);
       if (lat) {
-        const face = esq ? 'A' : 'B', vz = r1(max(lat, 'z') - 37 - lat.z);
+        const face = esq ? 'A' : 'B', vz = r1((Math.abs(max(lat, 'z') - p.z) <= 3 ? max(lat, 'z') : p.z) - 37 - lat.z); // porta metida: conta a partir das costas dela
         const livre = yy => {
           const c = p.y + yy;
           if (c - 16 < lat.y + 5 || c + 16 > max(lat, 'y') - 5) return false;
