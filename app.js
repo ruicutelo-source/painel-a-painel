@@ -30,7 +30,7 @@
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, iman = true, juntos = null, varios = false, menu = null, dentro = false, sep = 0;
   let rolo = false, grupoRolo = 'Melamina';
-  let fg = null, fsel = null, antesF = null, fgUlt = { fam: 'Portas e gavetas', k: null, m: '', ac: 'Inox' }; // fg: tabuleiro das ferragens aberto; fsel: ferragem escolhida no móvel
+  let fgDe = null, fg = null, fsel = null, antesF = null, fgUlt = { fam: 'Puxadores', k: null, m: '', ac: 'Inox' }; // fg: tabuleiro das ferragens aberto; fsel: ferragem escolhida no móvel
   let passado = [], futuro = [], antesArrasto = null;
   let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
@@ -105,10 +105,12 @@
           if (v[a] && iman) { // agarra às faces e aos centros dos vizinhos
             let m = tl, certo = Math.round(x / 5) * 5; const meio = q => (M.min(q, a) + M.max(q, a)) / 2;
             const prova = (f, k, custo) => { const dif = Math.abs(f - k - v[a]) + custo; if (dif < m) { m = dif; certo = f - k; } };
-            for (const q of outros) { 
+            const fr = a === 'z' ? antesArrasto.find(q => quais.has(q.id) && q.funcao === 'frente' && q.grupo) : null; // gaveta: é a face de trás da frente que encosta ao móvel
+            for (const q of outros) {
               // primeiro o que encosta mesmo, depois as faces à mesma altura, por fim o meio de um painel maior
               const frente = M.EIXOS.every(b => b === a || Math.min(meu[b].max + v[b], M.max(q, b)) - Math.max(meu[b].min + v[b], M.min(q, b)) > 0.5), i = M.min(q, a), s = M.max(q, a);
-              prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); prova(s, meu[a].max, tl * 0.2);
+              prova(i, meu[a].max, frente ? 0 : tl * 0.5); prova(s, meu[a].min, frente ? 0 : tl * 0.5); prova(i, meu[a].min, tl * 0.2); if (!fr) prova(s, meu[a].max, tl * 0.2);
+              if (fr && q.tipo === 'lateral' && M.EIXOS.every(b => b === a || Math.min(M.max(fr, b) + v[b], M.max(q, b)) - Math.max(M.min(fr, b) + v[b], M.min(q, b)) > 0.5)) prova(s, M.min(fr, a), 0);
               if (M.tam(q, a) >= meu[a].tam) prova(meio(q), (meu[a].min + meu[a].max) / 2, tl * 0.35);
             }
             for (const m of marcasMundo(antesArrasto)) if (!quais.has(m.p) && Math.abs(m.b['xyz'.indexOf(a)] - m.a['xyz'.indexOf(a)]) > 0.5) { const f = m.b['xyz'.indexOf(a)]; prova(f, meu[a].min, 0); prova(f, meu[a].max, 0); prova(f, (meu[a].min + meu[a].max) / 2, tl * 0.3); } // as marcas da fita também agarram
@@ -218,7 +220,7 @@
   function abreFerr(ver) {
     if (ver && !proj.pecas.length) return diz('Ainda não há nenhum móvel onde pôr ferragens.');
     if (ver) { if (fita) abreFita(false); rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } if (des && des.ferr !== 'escolher') { des.ferr = 'escolher'; barraDesenho(); } document.body.classList.remove('folha'); fg = { ...fgUlt }; }
-    else { fgUlt = { ...fg }; fg = null; }
+    else { fgUlt = { ...fg }; fg = null; if (fgDe && proj.pecas.some(p => p.id === fgDe.sel)) { sel = fgDe.sel; juntos = fgDe.juntos; } fgDe = null; } // volta a ficar escolhida a porta, pronta a levar ao sítio
     redesenha(); if (cena && ver) cena.arruma(true);
   }
   function poeFerr() {
@@ -230,7 +232,7 @@
         + (it && it.fam === fg.fam ? `<div class="op">${G.TODOS[it.onde] ? `<button class="p" data-gt>Pôr em ${{ frente: 'todas', porta: 'todas as portas', gaveta: 'todas as gavetas', prateleira: 'todas as prateleiras' }[it.onde]}</button><i></i>` : ''}${(it.onde === 'gaveta' ? [['', 'Automática']] : []).concat(it.ms).map(([k, x]) => it.ms.length > 1 ? `<button data-gm="${k}" aria-pressed="${k === fg.m}">${esc(x)}</button>` : '').join('')}${G.temAcab(it) ? '<i></i>' + Object.entries(G.AC).map(([a, c]) => `<button data-ga="${a}" aria-pressed="${a === fg.ac}"><span class="bola" style="background:${c}"></span>${a}</button>`).join('') : ''}</div><p><b>${DICAF[it.onde]}</b> ${esc(it.nota || '')}</p>` : '<p>Escolha uma ferragem e depois toque no móvel, no sítio onde a quer.</p>'));
     if (t.querySelector('.am')) t.querySelector('.am').scrollLeft = y; t.querySelector('.ab').scrollLeft = ya;
   }
-  const DICAF = { frente: 'Toque na porta (em cima, ao meio ou em baixo) ou na gaveta.', porta: 'Toque na porta, ou no painel que vai servir de porta, do lado das dobradiças.', painel: 'Toque no vão aberto.', gaveta: 'Toque na gaveta.', fundo: 'Toque no móvel: vão para os cantos.', prateleira: 'Toque na prateleira.', debaixo: 'Toque na prateleira ou no tampo.', entre: 'Toque dentro do vão.', base: 'Toque dentro do vão.', naGaveta: 'Toque na gaveta.', levanta: 'Toque na porta, ou no painel que vai servir de porta.', parede: 'Toque no móvel: vão para os cantos de trás.', correr: 'Toque no móvel.', livre: 'Toque no sítio exato.' };
+  const DICAF = { frente: 'Toque na porta (em cima, ao meio ou em baixo) ou na gaveta.', porta: 'Toque na porta, do lado onde as quer.', gaveta: 'Toque na gaveta.', fundo: 'Toque no móvel: vão para os cantos.', prateleira: 'Toque na prateleira.', debaixo: 'Toque na prateleira ou no tampo.', entre: 'Toque dentro do vão.', base: 'Toque dentro do vão.', naGaveta: 'Toque na gaveta.', levanta: 'Toque na porta.', parede: 'Toque no móvel: vão para os cantos de trás.', correr: 'Toque no móvel.', livre: 'Toque no sítio exato.' };
   $('#ferrag').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.gf) { fg.fam = d.gf; if (fg.k && G.item(fg.k).fam !== d.gf) { fg.k = null; fg.m = ''; } return mostraCena(); }
@@ -244,10 +246,10 @@
   function tocaFerr(q, x) {
     if (q === 'pega') { elAviso.hidden = true; fsel = x; sel = null; juntos = null; marca = null; if (fita) abreFita(false); return redesenha(); }
     if (q === 'toque') {
-      if (!fg) return; if (!x.l.length && !(fg.k && ['entre', 'base', 'painel'].includes(G.item(fg.k).onde))) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
+      if (!fg) return; if (!x.l.length && !(fg.k && ['entre', 'base'].includes(G.item(fg.k).onde))) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
       const r = G.coloca(fg.k, fg.m, fg.ac, x.l, x.d, proj, F.furacao, x.o); if (r.erro) { if (!x.l.length) { fsel = null; mostraCena(); } return diz(r.erro, 6500); }
       fsel = r.novas.length ? r.novas[0].id : null;
-      muda(() => { const ids = new Set([...(r.pecas || []), ...(r.mexe || []).filter(z => z.orla)].map(z => z.id)); if (r.pecas && r.pecas.some(z => z.mat === 'costas')) { const c = emCru(3); r.pecas.forEach(z => { if (z.mat === 'costas') z.mat = c; }); } G.aplica(proj, r); proj.pecas.forEach(z => { if (ids.has(z.id)) acertaOrla(z); }); }); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
+      muda(() => { const ids = new Set((r.mexe || []).filter(z => z.orla).map(z => z.id)); G.aplica(proj, r); proj.pecas.forEach(z => { if (ids.has(z.id)) acertaOrla(z); }); }); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
     }
     const f = ferragem(); if (!f) return;
     if (q === 'mover') { if (!antesF) antesF = proj.ferr; proj.ferr = antesF; const w = G.naFace(dona(f), x); G.move(proj, fsel, w.u, w.v, iman ? 5 : 1); return mostraCena(true); }
@@ -301,6 +303,7 @@
   // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
   const abreFolha = a => { aba = a; document.body.classList.add('folha'); redesenha(); $('#painel').scrollTop = 0; }, fechaFolha = () => { document.body.classList.remove('folha'); mostraCena(); };
   const ICO = {
+    porta: 'M5 3h14v18H5zM8 12h.01M19 7h2M19 17h2', gaveta: 'M3 6h18v12H3zM9 12h6', pdob: 'M4 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 7.500h4v3h-4M16 4h4v10h-4z', pcor: 'M3 8h18v4H3zM6 12v4h15v-4',
     ferragens: 'M3 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 7.500h4v3h-4M15 4h6v10h-6zM18 7h.01M18 11h.01M4 19h13M6 19v-2M15 19v-2', 'f-apaga': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7', 'f-tudo': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'f-pos': 'M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500', 'f-roda': 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', 'f-dup': 'M8 8h12v12H8zM16 8V4H4v12h4', 'f-igual': 'M4 4h6v16H4zM14 4h6v16h-6zM8 9v6M16 9v6', 'f-troca': 'M4 8h14l-4-4M20 16H6l4 4', 'f-larga': 'M6 6l12 12M18 6L6 18', 'f-fecha': 'M6 6l12 12M18 6L6 18',
     mais: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v8M8 12h8', ver: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', voltar: 'M15 5l-7 7 7 7', biblioteca: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500',
     ver3d: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500',
@@ -323,10 +326,10 @@
     const grupo = ha ? b('varios', varios ? 'Vários (' + n + ')' : 'Vários', varios) + b('todos', 'Todos', n > 1 && n === proj.pecas.length) : '', y = a.scrollLeft, antes = a.dataset.com;
     a.dataset.com = p ? 'sim' : 'nao';
     a.innerHTML = p
-      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
+      ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + (p.grupo ? b('pcor', 'Corrediças') : n === 1 && p.tipo === 'frontal' && p.funcao !== 'costas' ? b('pdob', 'Dobradiças') : '') + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
-      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') + b('ferragens', 'Ferragens') : '')
-      : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
+      : des ? b('painel', 'Painel') + b('porta', 'Porta') + b('gaveta', 'Gaveta') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') + b('ferragens', 'Ferragens') : '')
+      : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('porta', 'Porta') + b('gaveta', 'Gaveta') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
       : menu === 'ver' ? b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) + b('todos', 'Escolher todos') + b('voltar', 'Voltar')
       : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('ferragens', 'Ferragens') + b('pecas', 'Planos') + b('ver', 'Ver') : '');
     a.scrollLeft = antes === a.dataset.com ? y : 0;
@@ -369,6 +372,8 @@
     if (k === 'voltar') { menu = null; varios = false; return mostraCena(); }
     if (k === 'biblioteca') { menu = null; poeAcoes(); return abreBiblioteca(); }
     if (k !== 'dentro' && k !== 'separar') menu = null;
+    if (k === 'porta' || k === 'gaveta') return abrePorta(k === 'gaveta');
+    if (k === 'pdob' || k === 'pcor') { const de = { sel, juntos }; fgUlt = { ...fgUlt, fam: k === 'pdob' ? 'Dobradiças' : 'Corrediças', k: k === 'pdob' ? 'dob-reta' : 'cor-esf', m: k === 'pdob' ? 'am' : '' }; abreFerr(true); fgDe = de; return; }
     if (k === 'desenhar') return abreDesenho();
     if (k === 'painel') { poeAcoes(); return ACOES.novoPainel(); }
     if (k === 'dentro') { dentro = !dentro; return mostraCena(); }
@@ -629,7 +634,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 11.1 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 11.2 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -701,6 +706,21 @@
       });
       sel = null; aba = 'painel'; fecha(); redesenha(); if (des) { barraDesenho(); cena.enquadra(); } else if (cena) cena.vista('3D');
     }
+    else if (d.novapt) {
+      const v = k => M.leNumero($('#p-' + k).value), c = v('c'), l = v('l'), m = mat($('#p-mat').value); if (!(c >= 50 && l >= 50 && c <= 5000 && l <= 5000)) return diz('Verifique as medidas.');
+      const lim = M.limites(proj.pecas), e = m.esp, x = lim ? M.arred(lim.x.min + 1) : 0, y = lim ? M.arred(lim.y.min + 1) : 0, z = lim ? M.arred(lim.z.max + 200) : 0, t = d.novapt === 'gaveta' ? 'Gaveta' : 'Porta', nn = Math.max(0, ...proj.pecas.map(q => +((q.nome.match(new RegExp('^' + t + ' (\\d+)')) || [])[1] || 0))) + 1, novas = [];
+      const poe = (nome, tipo, c, l, e, x, y, z, mais) => novas.push({ id: novoId(), nome, tipo, c: M.arred(c), l: M.arred(l), e, x: M.arred(x), y: M.arred(y), z: M.arred(z), funcao: 'gaveta', orla: { ...B.SEM }, mat: m.id, oculta: false, ...mais });
+      if (t === 'Porta') poe('Porta ' + nn, 'frontal', c, l, e, x, y, z, { funcao: 'porta', orla: { ...B.VOLTA }, abre: $('#p-abre').value === 'dir' ? 'dir' : 'esq', modulo: proj.pecas.length ? proj.pecas[0].modulo || 1 : 1 });
+      else {
+        const P = v('p'), L = M.arred(l + 2 - 2 * e - 26), h = Math.min(220, c - 36), N = 'Gaveta ' + nn, g = { grupo: N, modulo: Math.max(0, ...proj.pecas.map(q => q.modulo || 1)) + 1 }; if (!(P >= 150 && P <= 1500)) return diz('O fundo da gaveta deve ter pelo menos 150 mm.'); if (L < 2 * e + 60 || h < 40) return diz('Com essas medidas não há espaço para a caixa da gaveta.');
+        const xg = x + (l - L) / 2, yg = y + 18, zg = z;
+        poe(N + ' frente', 'frontal', c, l, e, x, y, z + P, { funcao: 'frente', orla: { ...B.VOLTA }, ...g });
+        for (const [s, a] of [['esq.', xg], ['dir.', xg + L - e]]) poe(N + ' lado ' + s, 'lateral', h, P, e, a, yg, zg, { orla: { ...B.SEM, l2: true }, ...g });
+        poe(N + ' topo da frente', 'frontal', h, L - 2 * e, e, xg + e, yg, zg + P - e, g); poe(N + ' topo de trás', 'frontal', h, L - 2 * e, e, xg + e, yg, zg, g); poe(N + ' fundo', 'horizontal', L, P, 3, xg, yg - 3, zg, { funcao: 'costas', ...g });
+      }
+      menu = null; muda(() => { const c3 = t === 'Gaveta' ? emCru(3) : null; novas.forEach(q => { if (q.funcao === 'costas') q.mat = c3; acertaOrla(q); proj.pecas.push(q); }); sel = novas[0].id; juntos = novas.length > 1 ? new Set(novas.map(q => q.id)) : null; });
+      aba = 'painel'; fecha(); redesenha(); if (cena) cena.enquadra(); diz(t === 'Porta' ? 'Porta criada, à frente do móvel. Ponha-lhe as dobradiças e depois leve-a ao sítio com as setas.' : 'Gaveta criada, à frente do móvel. Ponha-lhe as corrediças e depois leve-a ao sítio com as setas.', 6500);
+    }
     else if (d.novop) {
       const [c, l] = ['c', 'l'].map(k => M.leNumero($('#n-' + k).value)), m = mat($('#n-mat').value); if (!(c >= 1 && l >= 1 && c <= 10000 && l <= 10000)) { diz('Verifique as medidas.'); return; }
       const tipo = $('#n-tipo').value, nome = $('#n-nome').value.trim() || 'Painel';
@@ -743,6 +763,10 @@
   function abreNome(k) { // 'este' muda o nome; 'novo' guarda uma cópia com outro nome
     abre(`<h2>${k === 'novo' ? 'Guardar como' : 'Nome do móvel'}</h2><label class="c">Nome<input id="gNome" data-k="${k}" value="${esc(k === 'novo' ? (proj.nome + ' 2').slice(0, 80) : proj.nome)}" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
       <p class="sub">${k === 'novo' ? 'Fica uma cópia com o nome novo, e passa a trabalhar nela. O original mantém-se.' : 'É com este nome que o encontra em Abrir.'}</p><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-gd="${k}">Guardar</button></div>`);
+  }
+  function abrePorta(gaveta) { // a porta e a gaveta nascem soltas, como um painel
+    const lim = M.limites(proj.pecas), L = lim ? lim.x.tam : 600, A = lim ? lim.y.tam : 700, P = lim ? lim.z.tam : 500, l = Math.round(L > (gaveta ? 1200 : 700) ? L / 2 - 2 : L - 2), id = ((proj.pecas.find(p => p.tipo === 'lateral') || proj.pecas.find(p => p.e >= 12) || {}).mat) || proj.materiais[0].id, c = (i, t, v) => `<label class="c">${t}<input id="p-${i}" inputmode="decimal" autocomplete="off" value="${v}"></label>`;
+    abre(`<h2>${gaveta ? 'Gaveta nova' : 'Porta nova'}</h2><p class="sub">${gaveta ? 'Medidas da frente. A caixa fica com 13 mm de folga de cada lado para as corrediças.' : 'Sai solta, à frente do móvel, para lhe pôr as dobradiças e a levar ao sítio.'}</p><div class="g2">${c('c', 'Altura', gaveta ? 180 : Math.round(A - 2))}${c('l', 'Largura', l)}${gaveta ? c('p', 'Fundo da caixa', Math.max(150, Math.floor((P - 20) / 50) * 50)) : `<label class="c">Dobradiças<select id="p-abre">${opcoes([['esq', 'À esquerda'], ['dir', 'À direita']], 'esq')}</select></label>`}<label class="c">Material<select id="p-mat">${opMat(id).replace(/<option value="\+cat".*?<\/option>/, '')}</select></label></div><div class="fila"><button data-fecha>Cancelar</button><button class="p" data-novapt="${gaveta ? 'gaveta' : 'porta'}">Criar ${gaveta ? 'gaveta' : 'porta'}</button></div>`);
   }
   function abreNovo() {
     fechaDesenho(); grava();
