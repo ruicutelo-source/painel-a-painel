@@ -147,14 +147,28 @@
       }
     }
 
+    // Ferragens postas à mão: valem elas, em vez das contas automáticas
+    const G = raiz.Ferragens || (typeof require !== 'undefined' ? require('./ferragens.js') : null), ferr = G ? (proj.ferr || []).filter(f => G.item(f.k) && proj.pecas.some(p => p.id === f.p)) : [];
+    const postas = (p, serve) => ferr.filter(f => f.p === p.id && serve(G.item(f.k)));
+    for (const f of ferr) furos.push(...G.furos(f, proj.pecas.find(p => p.id === f.p)));
+    const lst = ferr.length ? G.lista(proj) : {}; for (const k in lst) conta(k, lst[k]);
+
     // Dobradiças de copo 35 mm
     for (const p of proj.pecas.filter(q => q.funcao === 'porta' && q.tipo === 'frontal' && !M.inclinado(q))) {
       const esq = p.abre !== 'dir', borda = esq ? p.x : p.x + p.l;
       const lat = proj.pecas.filter(q => q.tipo === 'lateral' && !M.inclinado(q) && q.funcao === 'estrutura' && Math.abs(max(q, 'z') - p.z) <= 3 && q.y < p.y + p.c && max(q, 'y') > p.y && Math.abs(q.x + q.e / 2 - borda) <= 25)
         .sort((a, b) => Math.abs(a.x + a.e / 2 - borda) - Math.abs(b.x + b.e / 2 - borda))[0];
       if (p.e < 15) avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: a dobradiça de copo normal precisa de uns 15 mm ou mais. Use uma própria para porta fina.');
+      if (!postas(p, i => i.fam === 'Puxadores' || i.k === 'toque').length) conta('Puxador', 1);
+      const meus = postas(p, i => i.fam === 'Dobradiças'), copos = meus.filter(f => G.item(f.k).copo), px = copos.map(f => G.lugar(f, p));
+      if (p.abre === 'cima') { // dobradiças no topo, a apertar no tampo
+        for (const q of px) furos.push({ peca: p.id, face: 'B', u: r1(q.u), v: r1(q.v), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' });
+        avisos.push('«' + p.nome + '» abre para cima: marque os calços das dobradiças e o mecanismo pela folha do fabricante.'); continue;
+      }
+      if (meus.length && !copos.length) continue; // dobradiça contínua: sem copos
       const n = numDobradicas(p.c), b = p.c < 300 ? p.c / 4 : 100;
       let ys = Array.from({ length: n }, (_, i) => b + (p.c - 2 * b) * i / (n - 1));
+      if (copos.length) ys = px.map(q => q.u).sort((a, c) => a - c);
       if (lat) {
         const face = esq ? 'A' : 'B', vz = r1(max(lat, 'z') - 37 - lat.z);
         const livre = yy => {
@@ -164,12 +178,11 @@
           // uma prateleira à frente da dobradiça impede a montagem
           return !proj.pecas.some(q => q.tipo === 'horizontal' && q.funcao !== 'costas' && max(q, 'z') > p.z - 60 && (esq ? Math.abs(q.x - max(lat, 'x')) : Math.abs(max(q, 'x') - lat.x)) <= 3 && q.y < c + 30 && q.y + q.e > c - 30);
         };
-        ys = ys.map(y => { for (const d of [0, 40, -40, 60, -60, 80, -80]) if (y + d > 40 && y + d < p.c - 40 && livre(y + d)) return y + d; avisos.push('Dobradiça de «' + p.nome + '» a ' + M.mostra(y) + ' mm de altura: bate numa prateleira ou noutro furo. Mude-a na obra.'); return y; });
+        ys = ys.map(y => { for (const d of copos.length ? [0] : [0, 40, -40, 60, -60, 80, -80]) if (y + d > 40 && y + d < p.c - 40 && livre(y + d)) return y + d; avisos.push('Dobradiça de «' + p.nome + '» a ' + M.mostra(y) + ' mm de altura: bate numa prateleira ou noutro furo. Mude-a na obra.'); return y; });
         for (const y of ys) for (const d of [-16, 16]) furos.push({ peca: lat.id, face, u: r1(p.y + y + d - lat.y), v: vz, d: 5, prof: 12 < lat.e - 3 ? 12 : lat.e - 4, tipo: 'Calço da dobradiça' });
       } else avisos.push('«' + p.nome + '»: não há lateral encostada do lado das dobradiças. Marquei só os copos na porta.');
       for (const y of ys) furos.push({ peca: p.id, face: 'B', u: r1(y), v: r1(esq ? proj.cfg.copo : p.l - proj.cfg.copo), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' });
-      conta('Dobradiça de copo 35 mm com calço', n);
-      conta('Puxador', 1);
+      if (!copos.length) conta('Dobradiça de copo 35 mm com calço', n);
     }
 
     // Prateleiras móveis: suportes de 5 mm, com três alturas
@@ -181,12 +194,12 @@
           const u = r1(p.y - 2.5 + d - lat.y);
           if (u > 5 && u < lat.c - 5 && !choca(lat.id, u, r1(z - lat.z))) furos.push({ peca: lat.id, face: dir < 0 ? 'A' : 'B', u, v: r1(z - lat.z), d: 5, prof: 10, tipo: 'Suporte de prateleira' });
         }
-        conta('Suporte de prateleira 5 mm', 2);
+        if (!postas(p, i => i.k === 'sup-5').length) conta('Suporte de prateleira 5 mm', 2);
       }
     }
     for (const p of proj.pecas.filter(q => q.funcao === 'frente' && q.grupo)) {
       const lado = proj.pecas.find(q => q.grupo === p.grupo && (q.modulo || 1) === (p.modulo || 1) && q.tipo === 'lateral');
-      if (lado) { conta('Par de corrediças de ' + M.mostra(lado.l) + ' mm', 1); conta('Puxador', 1); }
+      if (lado) { if (!postas(lado, i => i.fam === 'Corrediças').length) conta('Par de corrediças de ' + M.mostra(lado.l) + ' mm', 1); if (!postas(p, i => i.fam === 'Puxadores' || i.k === 'toque').length) conta('Puxador', 1); }
     }
     return { furos, avisos: [...new Set(avisos)], itens };
   }

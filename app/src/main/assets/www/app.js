@@ -1,5 +1,5 @@
 {
-  const M = window.Motor, B = window.Biblioteca, F = window.Fabrico, K = window.Catalogo, n = M.mostra;
+  const M = window.Motor, B = window.Biblioteca, F = window.Fabrico, K = window.Catalogo, G = window.Ferragens, n = M.mostra;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clona = o => JSON.parse(JSON.stringify(o)), novoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -18,10 +18,11 @@
     base.materiais = x.materiais.map((m, i) => ({ id: String(m.id || 'm' + i).slice(0, 40), nome: String(m.nome || 'Material').slice(0, 60), esp: num(m.esp, 16, 1, 100), comp: num(m.comp, 2750, 100, 10000), larg: num(m.larg, 1830, 100, 10000), preco: num(m.preco, 0), veio: !!m.veio, cor: cor(m.cor), ...(K.linha(m.linha) ? { linha: m.linha } : {}) }));
     base.cfg = { serra: num(o.serra, 4, 0, 20), apara: num(o.apara, 10, 0, 100), orla: num(o.orla, 1, 0, 5), precoOrla: num(o.precoOrla, 0), ligacao: F.LIGACOES[o.ligacao] ? o.ligacao : 'confirmat', copo: num(o.copo, 22.5, 18, 30) };
     for (const k in x.precos || {}) base.precos[String(k).slice(0, 80)] = num(x.precos[k], 0);
-    base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: p.abre === 'dir' ? 'dir' : 'esq' } : {}) }));
+    base.pecas = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]).map(p => ({ id: novoId(), nome: String(p.nome || 'Painel').slice(0, 60), tipo: p.tipo, c: num(p.c, 100, 1, 10000), l: num(p.l, 100, 1, 10000), e: num(p.e, 16, 1, 10000), x: num(p.x, 0, -1e5, 1e5), y: num(p.y, 0, -1e5, 1e5), z: num(p.z, 0, -1e5, 1e5), funcao: FUNCOES[p.funcao] ? p.funcao : 'estrutura', orla: { c1: !!(p.orla || {}).c1, c2: !!(p.orla || {}).c2, l1: !!(p.orla || {}).l1, l2: !!(p.orla || {}).l2 }, mat: String(p.mat || ''), oculta: !!p.oculta, semVeio: !!p.semVeio, ...(p.veioL ? { veioL: true } : {}), ...(p.ang && M.EIXOS.includes(p.ang.eixo) && num(p.ang.g, 0, -45, 45) ? { ang: { eixo: p.ang.eixo, g: num(p.ang.g, 0, -45, 45) } } : {}), modulo: num(p.modulo, 1, 1, 1e4), ...(p.grupo ? { grupo: String(p.grupo).slice(0, 40) } : {}), ...(p.abre ? { abre: ['dir', 'cima'].includes(p.abre) ? p.abre : 'esq' } : {}) }));
     // medidas marcadas com a fita: presas aos painéis, que aqui ganham números novos
     const velhos = x.pecas.slice(0, 2000).filter(p => p && M.TIPOS[p.tipo]), troca = new Map(velhos.map((p, i) => [p.id, base.pecas[i].id])), pt = q => q && Array.isArray(q.d) && q.d.length === 3 && (q.p === null || troca.has(q.p)) ? { p: q.p === null ? null : troca.get(q.p), d: q.d.map(v => num(v, 0, -1e5, 1e5)), o: (Array.isArray(q.o) ? q.o : []).map(z => troca.get(z)).filter(Boolean).slice(0, 20) } : null;
     const md = (Array.isArray(x.medidas) ? x.medidas : []).slice(0, 300).map(m => m && { a: pt(m.a), b: pt(m.b) }).filter(m => m && m.a && m.b); if (md.length) base.medidas = md;
+    const fs = G.limpa(x.ferr, troca); if (fs.length) base.ferr = fs;
     return base;
   }
   const FUNCOES = { estrutura: 'Estrutura (leva ligações)', movel: 'Prateleira móvel', porta: 'Porta', frente: 'Frente fixa ou de gaveta', gaveta: 'Caixa de gaveta', costas: 'Costas ou fundo fino' };
@@ -29,6 +30,7 @@
   /* ---------- estado ---------- */
   let proj, sel = null, aba = 'painel', modo = 'ajustar', lado = 'max', passo = 10, iman = true, juntos = null, varios = false, menu = null, dentro = false, sep = 0;
   let rolo = false, grupoRolo = 'Melamina';
+  let fg = null, fsel = null, antesF = null, fgUlt = { fam: 'Puxadores', k: null, m: '', ac: 'Inox' }; // fg: tabuleiro das ferragens aberto; fsel: ferragem escolhida no móvel
   let passado = [], futuro = [], antesArrasto = null;
   let eixoIncl = 'z', des = null, modoAntes = 'ajustar', antesPega = null, marca = null; // marca: como estava antes da última mexida, para mostrar o que encaixou; des: modo de desenho { vista, ferr, oque, onde, mat, fundo }
   function grava() {
@@ -43,6 +45,7 @@
     const antes = JSON.stringify(proj), r = f(proj);
     if (r && r.erro) { diz(r.erro); redesenha(); return false; }
     if (r && r.pecas) proj.pecas = r.pecas;
+    if (proj.ferr) { const ha = new Set(proj.pecas.map(p => p.id)); if (proj.ferr.some(f => !ha.has(f.p))) proj.ferr = proj.ferr.filter(f => ha.has(f.p)); if (!proj.ferr.length) delete proj.ferr; }
     if (JSON.stringify(proj) !== antes) { passado.push(antes); if (passado.length > 80) passado.shift(); futuro = []; grava(); marca = { sel, pecas: JSON.parse(antes).pecas }; }
     redesenha(); return true;
   }
@@ -120,6 +123,7 @@
       },
       aoTracar: t => traca(t),
       aoFita: (q, x) => tocaFita(q, x),
+      aoFerr: (q, x) => tocaFerr(q, x),
       aoRodar: (eixo, graus, fim, cancela) => {
         antesPega = antesPega || clona(proj.pecas); const p = antesPega.find(q => q.id === sel); if (!p) { antesPega = null; return; }
         const ja = M.inclinado(p) ? p.ang.g : 0; let alvo = ja + graus;
@@ -176,7 +180,7 @@
   function abreFita(ver) {
     if (ver && !proj.pecas.length) return diz('Ainda não há nada para medir.');
     if (ver) medTemp = null; else largaFita();
-    if (ver) { if (rolo) rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } }
+    if (ver) { fg = null; fsel = null; if (rolo) rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } }
     fita = ver ? {} : null; document.body.classList.toggle('fita', !!ver); $('#bFita').setAttribute('aria-pressed', !!ver); if (ver) document.body.classList.remove('folha'); redesenha();
   }
   function largaFita() { if (fita && fita.a && fita.b && !(fita.i >= 0) && distF(fita.a.v, fita.b.v) > 0.1) medTemp = { j: guarda.atual, m: prende2(fita.a, fita.b) }; }
@@ -184,7 +188,9 @@
   const SETAS = { x: ['←', '→', 'para a esquerda', 'para a direita'], y: ['↓', '↑', 'para baixo', 'para cima'], z: ['↗', '↙', 'para trás', 'para a frente'] };
   function andou(base) { const p = peca(), v = base && p && base.find(q => q.id === p.id); return v && v.tipo === p.tipo && v.c === p.c && v.l === p.l && v.e === p.e ? M.EIXOS.map(a => M.arred(M.min(p, a) - M.min(v, a))) : [0, 0, 0]; }
   function poeMov(base) {
-    const e = $('#mov'), p = peca(); e.hidden = !p || !!fita || rolo || (!!des && des.ferr !== 'escolher' && !marca); if (e.hidden) return;
+    const e = $('#mov'), p = peca(), fe = ferragem();
+    if (fe) { e.hidden = false; e.textContent = textoOnde(fe); e.classList.toggle('anda', !!antesF); e.classList.add('fer'); e.style.top = (des ? $('#desb').offsetHeight + 14 : 60) + 'px'; return; } e.classList.remove('fer');
+    e.hidden = !p || !!fita || rolo || (!!des && des.ferr !== 'escolher' && !marca); if (e.hidden) return;
     const d = andou(base), t = M.EIXOS.map((a, i) => d[i] ? SETAS[a][d[i] > 0 ? 1 : 0] + ' ' + M.mostra(Math.abs(d[i])) : '').filter(Boolean).join('  ');
     e.textContent = t ? t + ' mm' : antesArrasto ? '0 mm' : 'Mover… mm'; e.classList.toggle('anda', !!antesArrasto); e.style.top = (des ? $('#desb').offsetHeight + 14 : 60) + 'px';
   }
@@ -205,7 +211,66 @@
     if (base) { marca = { sel, pecas: base }; redesenha(); }
   }
   function acertaFita(i) { const f = mv.fitas[i], v = M.leNumero($('#mvF' + i).value); if (!(v >= 0 && v <= 20000)) return diz('Escreva uma medida em milímetros.'); moveNum(f.i, (v - f.v) * f.s); }
-  $('#mov').onclick = () => { if (!antesArrasto) abreMover(); };
+  $('#mov').onclick = () => { if (ferragem()) fazFerr('f-pos'); else if (!antesArrasto) abreMover(); };
+  /* ---------- ferragens ---------- */
+  const ferragem = () => fsel && (proj.ferr || []).find(f => f.id === fsel), dona = f => proj.pecas.find(p => p.id === f.p);
+  const textoOnde = f => { const p = dona(f), li = G.solto(G.item(f.k), f); return G.onde(f, p).map((o, i) => !li[i] ? '' : o.meio ? 'ao meio' : M.mostra(Math.min(o.ini, o.fim)) + ' mm ' + o.lados[o.ini <= o.fim ? 0 : 1]).filter(Boolean).join(' · ') || 'no sítio'; };
+  function abreFerr(ver) {
+    if (ver && !proj.pecas.length) return diz('Ainda não há nenhum móvel onde pôr ferragens.');
+    if (ver) { if (fita) abreFita(false); rolo = false; sel = null; juntos = null; varios = false; menu = null; marca = null; if (sep) { sep = 0; $('#sep').value = 0; $('#lsep').hidden = true; } if (des && des.ferr !== 'escolher') { des.ferr = 'escolher'; barraDesenho(); } document.body.classList.remove('folha'); fg = { ...fgUlt }; }
+    else { fgUlt = { ...fg }; fg = null; }
+    redesenha(); if (cena && ver) cena.arruma(true);
+  }
+  function poeFerr() {
+    const t = $('#ferrag'); t.hidden = !fg; const havia = document.body.classList.contains('ferrando'); document.body.classList.toggle('ferrando', !!fg); if (!fg) { if (havia && cena) cena.arruma(false); return; }
+    const sc = t.querySelector('.am'), y = sc && sc.dataset.g === fg.fam ? sc.scrollLeft : 0, ab = t.querySelector('.ab'), ya = ab ? ab.scrollLeft : 0, it = fg.k && G.item(fg.k), tem = fg.fam === 'No móvel', lst = tem ? G.lista(proj) : null;
+    t.innerHTML = `<div class="ab">${[...G.FAMILIAS, 'No móvel'].map(g => `<button data-gf="${g}" aria-pressed="${g === fg.fam}">${g}</button>`).join('')}</div>`
+      + (tem ? (Object.keys(lst).length ? `<ul>${Object.entries(lst).map(([k, v]) => `<li>${v} × ${esc(k)}</li>`).join('')}</ul><div class="op"><button data-gc>Preços e lista de compras</button><button data-gx>Tirar todas</button></div>` : '<p style="padding-top:10px">Este móvel ainda não tem ferragens postas.</p>')
+        : `<div class="am" data-g="${fg.fam}">${G.ITENS.filter(i => i.fam === fg.fam).map(i => `<button data-gk="${i.k}" aria-pressed="${i.k === fg.k}">${G.svg(i.k, i.d || i.ms[0][0], fg.ac)}${esc(i.nome)}</button>`).join('')}</div>`
+        + (it && it.fam === fg.fam ? `<div class="op">${G.TODOS[it.onde] ? `<button class="p" data-gt>Pôr em ${{ frente: 'todas', porta: 'todas as portas', gaveta: 'todas as gavetas', prateleira: 'todas as prateleiras' }[it.onde]}</button><i></i>` : ''}${(it.onde === 'gaveta' ? [['', 'Automática']] : []).concat(it.ms).map(([k, x]) => it.ms.length > 1 ? `<button data-gm="${k}" aria-pressed="${k === fg.m}">${esc(x)}</button>` : '').join('')}${G.temAcab(it) ? '<i></i>' + Object.entries(G.AC).map(([a, c]) => `<button data-ga="${a}" aria-pressed="${a === fg.ac}"><span class="bola" style="background:${c}"></span>${a}</button>`).join('') : ''}</div><p><b>${DICAF[it.onde]}</b> ${esc(it.nota || '')}</p>` : '<p>Escolha uma ferragem e depois toque no móvel, no sítio onde a quer.</p>'));
+    if (t.querySelector('.am')) t.querySelector('.am').scrollLeft = y; t.querySelector('.ab').scrollLeft = ya;
+  }
+  const DICAF = { frente: 'Toque na porta (em cima, ao meio ou em baixo) ou na gaveta.', porta: 'Toque na porta.', gaveta: 'Toque na gaveta.', fundo: 'Toque no móvel: vão para os cantos.', prateleira: 'Toque na prateleira.', debaixo: 'Toque na prateleira ou no tampo.', entre: 'Toque dentro do vão.', base: 'Toque dentro do vão.', naGaveta: 'Toque na gaveta.', levanta: 'Toque na porta.', parede: 'Toque no móvel: vão para os cantos de trás.', correr: 'Toque no móvel.', livre: 'Toque no sítio exato.' };
+  $('#ferrag').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.gf) { fg.fam = d.gf; if (fg.k && G.item(fg.k).fam !== d.gf) { fg.k = null; fg.m = ''; } return mostraCena(); }
+    if (d.gk) { const i = G.item(d.gk), ant = fg.k && G.item(fg.k); fg.k = d.gk; if (!ant || !i.ms.some(x => x[0] === fg.m) || i.onde === 'gaveta') fg.m = i.onde === 'gaveta' ? '' : i.d || i.ms[0][0]; fsel = null; return mostraCena(); }
+    if (d.ga) { fg.ac = d.ga; const f = ferragem(); if (f && f.k === fg.k && G.temAcab(G.item(f.k))) return muda(() => { proj.ferr = proj.ferr.map(x => x.id === fsel ? { ...x, ac: d.ga } : x); }); return mostraCena(); }
+    if ('gm' in d) { fg.m = d.gm; return mostraCena(); }
+    if ('gc' in d) { abreFerr(false); return abreFolha('custos'); }
+    if ('gx' in d) { fsel = null; muda(() => { delete proj.ferr; }); return diz('Ferragens retiradas. Pode anular com ↶.'); }
+    if ('gt' in d) { const r = G.emTodos(fg.k, fg.m, fg.ac, proj, F.furacao); if (r.erro) return diz(r.erro); fsel = null; muda(() => G.aplica(proj, r)); diz((r.n === 1 ? 'Posta em 1 sítio.' : 'Postas em ' + r.n + ' sítios.') + (r.erros.length ? ' ' + r.erros.length + ' ficaram de fora: ' + r.erros[0] : '') + (r.mexe.some(x => x.funcao) ? ' As prateleiras passaram a móveis.' : r.mexe.length ? ' Acertei a largura das gavetas à folga da corrediça.' : ''), 7000); }
+  };
+  function tocaFerr(q, x) {
+    if (q === 'pega') { elAviso.hidden = true; fsel = x; sel = null; juntos = null; marca = null; if (fita) abreFita(false); return redesenha(); }
+    if (q === 'toque') {
+      if (!fg) return; if (!x.l.length) { fsel = null; return mostraCena(); } if (!fg.k) return diz('Escolha primeiro a ferragem, aqui em baixo.');
+      const r = G.coloca(fg.k, fg.m, fg.ac, x.l, x.d, proj, F.furacao); if (r.erro) return diz(r.erro, 6500);
+      fsel = r.novas[0].id; muda(() => G.aplica(proj, r)); if (r.aviso) diz(r.aviso, 6500); else elAviso.hidden = true; return;
+    }
+    const f = ferragem(); if (!f) return;
+    if (q === 'mover') { if (!antesF) antesF = proj.ferr; proj.ferr = antesF; const w = G.naFace(dona(f), x); G.move(proj, fsel, w.u, w.v, iman ? 5 : 1); return mostraCena(true); }
+    if (q === 'larga' && antesF) { const fim = proj.ferr; proj.ferr = antesF; antesF = null; if (x) muda(() => { proj.ferr = fim; }); else redesenha(); }
+  }
+  function fazFerr(k) {
+    if (k === 'f-fecha') return abreFerr(false); if (k === 'f-larga') { fsel = null; return mostraCena(); }
+    const f = ferragem(); if (!f) return; const it = G.item(f.k), p = dona(f);
+    if (k === 'f-apaga') { fsel = null; muda(() => { proj.ferr = proj.ferr.filter(x => x.id !== f.id && !(f.g && x.g === f.g)); if (!proj.ferr.length) delete proj.ferr; }); return diz('Ferragem retirada. Pode anular com ↶.'); }
+    if (k === 'f-tudo') { fsel = null; muda(() => { proj.ferr = proj.ferr.filter(x => !(x.p === f.p && x.k === f.k)); if (!proj.ferr.length) delete proj.ferr; }); return diz('Retiradas deste painel. Pode anular com ↶.'); }
+    if (k === 'f-roda') return muda(() => { proj.ferr = proj.ferr.map(x => x.id === f.id ? { ...x, r: x.r ? 0 : 1 } : x); });
+    if (k === 'f-dup') { const nv = { ...f, id: 'f' + novoId() }, q = G.lugar(f, p), a = (f.r ? p.l : p.c) > 400 ? 120 : 50; muda(() => { const u = f.r ? q.u : q.u + (q.u + a * 2 > p.c ? -a : a), v = f.r ? q.v + (q.v + a * 2 > p.l ? -a : a) : q.v; proj.ferr = [...proj.ferr, G.pousa(nv, p, u, v)]; fsel = nv.id; }); return diz('Cópia feita. Arraste-a para o sítio.'); }
+    if (k === 'f-igual') { const r = G.igual(proj, f.id); if (!r.n) return diz(r.nao ? 'Nas outras não cabe.' : 'Não há outras iguais a esta.'); muda(() => G.aplica(proj, r)); return diz('Posto no mesmo sítio em mais ' + r.n + '.' + (r.nao ? ' Em ' + r.nao + ' não cabia.' : '')); }
+    if (k === 'f-troca') { fgUlt = { fam: it.fam, k: f.k, m: it.onde === 'gaveta' ? '' : f.m, ac: f.ac || fgUlt.ac }; const s = fsel; abreFerr(true); fsel = s; return mostraCena(); }
+    if (k === 'f-pos') {
+      const li = G.solto(it, f), o = G.onde(f, p); if (!li[0] && !li[1]) return diz('Esta ferragem ocupa o lado todo: não muda de sítio.');
+      abre(`<h2>Posição</h2><p class="sub">${esc(G.nome(f, 0).replace(/ a 0 mm/, ''))}, em «${esc(p.nome)}». Distâncias ao centro da ferragem, em mm.</p>${o.map((x, i) => li[i] ? `<div class="g2">${[x.ini, x.fim].map((v, j) => `<label class="c">${x.lados[j].replace(/^./, c => c.toUpperCase())}<input data-fp="${i}${j}" data-o="${M.mostra(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${M.mostra(v)}"></label>`).join('')}</div>` : '').join('')}${it.copo ? '<p class="sub">A distância do copo à borda muda-se em Furos.</p>' : ''}<div class="fila"><button data-fecha>Cancelar</button><button class="p" data-fpok="1">Aplicar</button></div>`);
+    }
+  }
+  function posFerr() {
+    const f = ferragem(); if (!f) return fecha(); const p = dona(f), q = G.lugar(f, p), r = [q.u, q.v], t = [p.c, p.l];
+    for (const i of $$('[data-fp]', dlg)) { if (i.value.trim() === i.dataset.o) continue; const v = M.leNumero(i.value), k = +i.dataset.fp[0]; if (!(v >= 0 && v <= t[k])) return diz('Escreva uma medida entre 0 e ' + M.mostra(t[k]) + ' mm.'); r[k] = i.dataset.fp[1] === '1' ? t[k] - v : v; }
+    fecha(); muda(() => G.move(proj, f.id, r[0], r[1], 0));
+  }
   function fazFita(k) {
     if (k === 'ft-fecha') return abreFita(false);
     if (k === 'ft-limpa') { fita = {}; return mostraCena(); }
@@ -220,7 +285,8 @@
   }
   function mostraCena(aMexer) {
     if (fita && (sel || !proj.pecas.length)) { largaFita(); fita = null; document.body.classList.remove('fita'); $('#bFita').setAttribute('aria-pressed', false); }
-    if (!cena) return; const p = peca(), tocam = new Set();
+    if (sel) { if (fg) fgUlt = { ...fg }; fg = null; fsel = null; } if (fsel && !ferragem()) fsel = null; if (!aMexer) poeFerr();
+    if (!cena) return; const p = peca(), tocam = new Set(), itF = fg && fg.k ? G.item(fg.k) : ferragem() && G.item(ferragem().k);
     // a mexer, só se verifica o que se mexe; marcas: os painéis com que ficou certo
     const q = quaisSao(proj.pecas), maus = new Set();
     if (aMexer && p) { for (const a of proj.pecas) if (q.has(a.id)) for (const b of proj.pecas) if (!q.has(b.id) && !b.oculta && M.toca(a, b)) { if (M.sobrepostas([a, b]).length) { maus.add(a.id); maus.add(b.id); } else if (M.inclinado(a) || M.inclinado(b)) tocam.add(b.id); } }
@@ -228,12 +294,13 @@
     if (marca && marca.sel !== sel) marca = null;
     const base = aMexer ? antesArrasto || antesPega : marca && marca.pecas, marcas = base && p ? M.encaixes(proj.pecas, base, q).filter(m => !maus.has(m.p.id) || m.como !== 'encostado' || !maus.has(m.q.id)) : [];
     if (!aMexer) poeRolo(); poeMov(base);
-    cena.mostra({ fita: !!fita, medidas: medidasCena(), marcas, pecas: proj.pecas, sel, dentro: dentro || !!des, sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
+    cena.mostra({ fita: !!fita, medidas: medidasCena(), marcas, pecas: proj.pecas, ferragens: (proj.ferr || []).map(f => G.desenho(f, proj)).filter(Boolean), fsel, mao: fg ? { serve: fg.k ? id => { const f = proj.ferr.find(z => z.id === id); return !!f && G.item(f.k).fam === fg.fam; } : null } : null, sel, dentro: dentro || !!des || !!(itF && G.interior(itF)), sep: des ? 0 : sep, maus, tocam, varios: q.size > 1 ? q : null, multi: varios, pintar: rolo, ferr: des && des.ferr !== 'escolher' ? des.ferr : null, cor: z => cor((mat(z.mat) || {}).cor), grao: z => { const m = mat(z.mat) || {}; return /^osb/i.test(m.nome || '') ? 'lascas' : m.linha === 'aglcru' || /^aglomerado/i.test(m.nome || '') ? 'fino' : m.veio ? 'veio' : null; } });
     poePilula(); if (!aMexer) poeAcoes();
   }
   // a folha de baixo (medidas, peças, corte…) só abre quando se pede; o resto do ecrã é área de trabalho
   const abreFolha = a => { aba = a; document.body.classList.add('folha'); redesenha(); $('#painel').scrollTop = 0; }, fechaFolha = () => { document.body.classList.remove('folha'); mostraCena(); };
   const ICO = {
+    ferragens: 'M3 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 7.500h4v3h-4M15 4h6v10h-6zM18 7h.01M18 11h.01M4 19h13M6 19v-2M15 19v-2', 'f-apaga': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7', 'f-tudo': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'f-pos': 'M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500', 'f-roda': 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', 'f-dup': 'M8 8h12v12H8zM16 8V4H4v12h4', 'f-igual': 'M4 4h6v16H4zM14 4h6v16h-6zM8 9v6M16 9v6', 'f-troca': 'M4 8h14l-4-4M20 16H6l4 4', 'f-larga': 'M6 6l12 12M18 6L6 18', 'f-fecha': 'M6 6l12 12M18 6L6 18',
     mais: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v8M8 12h8', ver: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', voltar: 'M15 5l-7 7 7 7', biblioteca: 'M5 3h14v17H5zM12 3v17M10 11v2M14 11v2M7 20v1.500M17 20v1.500',
     ver3d: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500',
     fita: 'M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', 'ft-marca': 'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11M12 8v4M10 10h4', 'ft-exato': 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4', 'ft-limpa': 'M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500', 'ft-tira': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'ft-todas': 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 'ft-fecha': 'M6 6l12 12M18 6L6 18',
@@ -244,6 +311,10 @@
   function poeAcoes() {
     const a = $('#acoes'), p = peca();
     if (fita) { const bt = (k, t, c) => `<button data-ac="${k}"${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`, n = marcasMundo(proj.pecas).length; a.classList.add('calmo'); a.dataset.com = 'fita'; a.innerHTML = (fita.b ? bt('ft-marca', 'Marcar', 'cheio') + bt('ft-exato', 'Medida exata') : '') + (fita.i >= 0 ? bt('ft-tira', 'Apagar marca', 'mau') : fita.a ? bt('ft-limpa', 'Medir outra') : '') + (n && !fita.a ? bt('ft-todas', 'Apagar marcas', 'mau') : '') + bt('ft-fecha', 'Fechar fita'); return; }
+    if (fg || ferragem()) { // ferragem escolhida, ou tabuleiro aberto
+      const bt = (k, t, c) => `<button data-ac="${k}"${c ? ` class="${c}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>${t}</button>`, f = ferragem(), it = f && G.item(f.k), nI = f ? proj.ferr.filter(x => x.p === f.p && x.k === f.k).length : 0, y = a.scrollLeft; a.classList.add('calmo'); a.dataset.com = 'ferr';
+      a.innerHTML = (f ? bt('f-apaga', f.g ? 'Excluir par' : 'Excluir', 'mau') + (nI > 1 && !f.g ? bt('f-tudo', 'Excluir as ' + nI, 'mau') : '') + bt('f-pos', 'Posição', 'cheio') + (['frente', 'livre'].includes(it.onde) && !it.perfil ? bt('f-roda', 'Rodar 90°') + bt('f-dup', 'Duplicar') : '') + (it.fam === 'Puxadores' && it.onde === 'frente' ? bt('f-igual', 'Igual nas outras') : '') + (fg ? '' : bt('f-troca', 'Trocar')) + bt('f-larga', 'Largar') : '') + (fg ? bt('f-fecha', 'Fechar ferragens') : ''); a.scrollLeft = y; return;
+    }
     // sem nada escolhido só há três botões; cada um abre as suas ferramentas
     a.classList.toggle('calmo', !p && !varios);
     const n = quaisSao(proj.pecas).size, mods = new Set(proj.pecas.map(q => q.modulo || 1)).size, ha = proj.pecas.length > 0;
@@ -253,10 +324,10 @@
     a.innerHTML = p
       ? b('apagar', n > 1 ? 'Excluir (' + n + ')' : 'Excluir', undefined, 'mau') + (n > 1 ? '' : b('medidas', 'Medidas', undefined, 'cheio')) + b('duplicar', 'Duplicar') + (n > 1 ? '' : b('rodar', 'Rodar 90°') + (M.inclinado(p) ? b('direito', 'Endireitar') : '')) + b('placa', 'Material', rolo) + '<i></i>' + grupo + b('unidos', 'Unidos') + (mods > 1 ? b('movel', 'Este móvel') : '') + b('largar', 'Largar')
       : varios ? grupo + b('voltar', 'Voltar')
-      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') : '')
+      : des ? b('painel', 'Painel') + b('biblioteca', 'Móvel') + (ha ? b('varios', 'Vários', false) + b('todos', 'Todos', false) + b('fita', 'Fita métrica') + b('ferragens', 'Ferragens') : '')
       : menu === 'mais' ? b('desenhar', 'Desenhar 2D') + b('painel', 'Painel') + b('biblioteca', 'Móvel') + b('voltar', 'Voltar')
       : menu === 'ver' ? b('dentro', 'Por dentro', dentro) + b('separar', 'Separar', !$('#lsep').hidden) + b('todos', 'Escolher todos') + b('voltar', 'Voltar')
-      : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('pecas', 'Planos') + b('ver', 'Ver') : '');
+      : b('mais', 'Adicionar', undefined, 'cheio') + (ha ? b('ferragens', 'Ferragens') + b('pecas', 'Planos') + b('ver', 'Ver') : '');
     a.scrollLeft = antes === a.dataset.com ? y : 0;
   }
   // o rolo: um tabuleiro de materiais que fica aberto enquanto se escolhem painéis
@@ -282,15 +353,16 @@
     }
   };
   function poePilula() {
+    const fe = ferragem(); if (fe) { const e = $('#pilula'), L = G.item(fe.k).varao ? G.ateLado(proj, dona(fe), fe) : G.item(fe.k).perfil ? dona(fe).l : dona(fe).c - 20; e.hidden = false; e.textContent = G.nome(fe, L); return; }
     if (fita) { const e = $('#pilula'); e.hidden = false; if (!fita.a) e.textContent = 'Fita: toque no primeiro ponto'; else if (!fita.b) e.textContent = 'Agora toque no segundo ponto'; else { const d = fita.b.v.map((v, i) => M.arred(Math.abs(v - fita.a.v[i]))), c = d.filter(v => v > 0.5); e.textContent = M.mostra(distF(fita.a.v, fita.b.v)) + ' mm' + (c.length > 1 ? ' · ' + ['larg.', 'alt.', 'prof.'].map((t, i) => d[i] > 0.5 ? t + ' ' + M.mostra(d[i]) : '').filter(Boolean).join(', ') : ''); } return; }
     const l = $('#pilula'), p = peca(), n = quaisSao(proj.pecas).size, m = p && mat(p.mat); q = quaisSao(proj.pecas), t = M.limites(proj.pecas.filter(z => p ? q.has(z.id) : !z.oculta)); l.hidden = !t; if (!t) return;
     const total = M.mostra(t.x.tam) + ' × ' + M.mostra(t.y.tam) + ' × ' + M.mostra(t.z.tam) + ' mm';
     l.textContent = !p ? total : n > 1 ? n + ' painéis · ' + total : M.mostra(p.e) + ' mm ' + (m ? m.nome + ' ' : '') + M.mostra(p.c) + ' × ' + M.mostra(p.l) + ' mm' + (M.inclinado(p) ? ' · ' + M.mostra(p.ang.g) + '°' : '');
   }
   $('#bFita').onclick = () => abreFita(!fita);
-  $('#pilula').onclick = () => fita ? (fita.b && fazFita('ft-exato')) : document.body.classList.contains('folha') && aba === 'painel' ? fechaFolha() : abreFolha('painel');
+  $('#pilula').onclick = () => ferragem() ? fazFerr('f-pos') : fita ? (fita.b && fazFita('ft-exato')) : document.body.classList.contains('folha') && aba === 'painel' ? fechaFolha() : abreFolha('painel');
   $('#acoes').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ac; if (k.startsWith('ft-')) return fazFita(k); if (k === 'fita') return abreFita(true); if (k === 'ver3d') return fechaDesenho();
+    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.ac; if (k.startsWith('ft-')) return fazFita(k); if (k.startsWith('f-')) return fazFerr(k); if (k === 'ferragens') return abreFerr(true); if (k === 'fita') return abreFita(true); if (k === 'ver3d') return fechaDesenho();
     if (des && (k === 'varios' || k === 'todos' || k === 'unidos') && des.ferr !== 'escolher') { des.ferr = 'escolher'; barraDesenho(); } // para os toques escolherem em vez de desenharem
     if (k === 'mais' || k === 'ver') { menu = k; return poeAcoes(); }
     if (k === 'voltar') { menu = null; varios = false; return mostraCena(); }
@@ -417,7 +489,7 @@
       <label class="c">Material<select id="pMat" data-campo="mat">${opMat(p.mat)}</select></label>
       <div class="g2" style="margin-top:8px"><label class="c">Função<select id="pFun" data-campo="funcao">${opcoes(Object.entries(FUNCOES), p.funcao)}</select></label>
       <label class="c">Orientação<select id="pTipo" data-campo="tipo">${opcoes(Object.entries(M.TIPOS).map(([k, v]) => [k, v.nome]), p.tipo)}</select></label></div>
-      ${p.funcao === 'porta' ? `<label class="c">Dobradiças<select id="pAbre" data-campo="abre">${opcoes([['esq', 'À esquerda'], ['dir', 'À direita']], p.abre || 'esq')}</select></label>` : ''}
+      ${p.funcao === 'porta' ? `<label class="c">Dobradiças<select id="pAbre" data-campo="abre">${opcoes([...(p.abre === 'cima' ? [['cima', 'Em cima (abre para cima)']] : []), ['esq', 'À esquerda'], ['dir', 'À direita']], p.abre || 'esq')}</select></label>` : ''}
       ${mat(p.mat) && mat(p.mat).veio ? `<label class="v"><input type="checkbox" id="pVeio" data-campo="semVeio"${p.semVeio ? ' checked' : ''}> Pode rodar na placa (ignorar o veio)</label><label class="c">Veio ao longo da<select id="pVeioL" data-incl="veio">${opcoes([['c', T.c.toLowerCase()], ['l', T.l.toLowerCase()]], p.veioL ? 'l' : 'c')}</select></label>` : ''}
       <h3>Orla</h3><div class="g2">${['c1', 'c2', 'l1', 'l2'].map(k => `<label class="v"><input type="checkbox" id="o-${k}" data-orla="${k}"${p.orla[k] ? ' checked' : ''}> ${LADOS[p.tipo][k]}</label>`).join('')}</div>
       <p class="sub">Medida de corte: ${(k => n(k.c) + ' × ' + n(k.l))(F.corteDe(p, proj.cfg.orla))} mm</p>
@@ -467,7 +539,7 @@
       des = `<label class="c">Painel<select id="fSel">${opcoes(com.map(q => [q.id, q.nome]), p.id)}</select></label>${vs.map(fc => { const ux = u => fc === 'A' ? u : p.c - u, vy = v => p.l - v; return `<h3>Face ${fc} (${nomeF[fc === 'A' ? 0 : 1]})</h3><svg class="pl" viewBox="${-mg} ${-mg} ${p.c + 2 * mg} ${p.l + 2 * mg}"><rect width="${p.c}" height="${p.l}" fill="${cor((mat(p.mat) || {}).cor)}" stroke="#10282d" stroke-width="${mg / 5}"/>${meus.map(q => { if (q.face === fc) return `<circle cx="${ux(q.u)}" cy="${vy(q.v)}" r="${Math.max(q.d / 2, mg / 3)}" fill="#ff7a1a" stroke="#10282d" stroke-width="${mg / 8}"/>`; if (q.face.length < 2) return ''; const s = q.face[1] === '1' ? -1 : 1, u2 = q.face[0] === 'c' ? q.u + s * q.prof : q.u, v2 = q.face[0] === 'l' ? q.v + s * q.prof : q.v; return `<line x1="${ux(q.u)}" y1="${vy(q.v)}" x2="${ux(u2)}" y2="${vy(v2)}" stroke="#10282d" stroke-width="${Math.max(q.d, mg / 3)}"/>`; }).join('')}</svg>`; }).join('')}
       <table><thead><tr><th>Onde</th><th class="n">${T.c}</th><th class="n">${T.l}</th><th class="n">Ø</th><th class="n">Prof.</th></tr></thead><tbody>${meus.map(q => `<tr><td>${q.face.length > 1 ? 'Topo ' + LADOS[p.tipo][{ c0: 'l1', c1: 'l2', l0: 'c1', l1: 'c2' }[q.face]].toLowerCase() : 'Face ' + q.face}<div class="sub">${esc(q.tipo)}</div></td><td class="n">${n(q.u)}</td><td class="n">${n(q.v)}</td><td class="n">${n(q.d)}</td><td class="n">${q.passa ? 'passa' : n(q.prof)}</td></tr>`).join('')}</tbody></table><p class="sub" style="margin-top:8px">Medidas a partir do canto de baixo, da esquerda ou de trás do painel acabado.</p>`;
     }
-    return `<h2>Furação</h2><div class="g2"><label class="c">Ligação das peças<select id="lig">${opcoes(Object.entries(F.LIGACOES).map(([k, v]) => [k, v.nome]), proj.cfg.ligacao)}</select></label>${cfgNum('copo', 'Copo à borda (mm)')}</div>${caixaAvisos(fu.avisos, 'A verificar')}${des || '<p>Nenhum painel leva furos.</p>'}<p class="sub">São posições habituais. Confirme-as com as instruções da ferragem que comprar. As corrediças só entram na lista de compras.</p>`;
+    return `<h2>Furação</h2><div class="g2"><label class="c">Ligação das peças<select id="lig">${opcoes(Object.entries(F.LIGACOES).map(([k, v]) => [k, v.nome]), proj.cfg.ligacao)}</select></label>${cfgNum('copo', 'Copo à borda (mm)')}</div>${caixaAvisos(fu.avisos, 'A verificar')}${des || '<p>Nenhum painel leva furos.</p>'}<p class="sub">São posições habituais. Confirme-as com as instruções da ferragem que comprar. As corrediças e os mecanismos de levantar não trazem furos marcados: siga a folha do fabricante.</p>`;
   }
   function vCustos() {
     const fu = F.furacao(proj), cu = F.custos(proj, F.planoCorte(proj), fu.itens);
@@ -497,8 +569,9 @@
     mostraTudo: () => muda(() => { proj.pecas.forEach(p => { p.oculta = false; }); }),
     duplicar: () => muda(() => {
       const js = quaisSao(proj.pecas), meus = proj.pecas.filter(q => js.has(q.id)), l = M.limites(meus), p = peca(), a = js.size > 1 ? 'x' : M.eixoDe(p, 'e'), d = js.size > 1 ? l.x.tam + 50 : l[a].tam + 50;
-      const md = js.size > 1 ? Math.max(...proj.pecas.map(q => q.modulo || 1)) + 1 : 0, novos = new Set(); let ns = null;
-      for (const q of meus) { const z = { ...clona(q), id: novoId() }; if (js.size === 1) z.nome = (q.nome + ' (cópia)').slice(0, 60); else z.modulo = md; z[a] = M.arred(z[a] + d); proj.pecas.push(z); novos.add(z.id); if (q.id === sel) ns = z.id; }
+      const md = js.size > 1 ? Math.max(...proj.pecas.map(q => q.modulo || 1)) + 1 : 0, novos = new Set(), tr = new Map(); let ns = null;
+      for (const q of meus) { const z = { ...clona(q), id: novoId() }; if (js.size === 1) z.nome = (q.nome + ' (cópia)').slice(0, 60); else z.modulo = md; z[a] = M.arred(z[a] + d); proj.pecas.push(z); novos.add(z.id); tr.set(q.id, z.id); if (q.id === sel) ns = z.id; }
+      const cf = G.copiaDe(proj, tr); if (cf.length) proj.ferr = [...proj.ferr, ...cf];
       sel = ns; juntos = js.size > 1 ? novos : null; diz(js.size > 1 ? js.size + ' painéis copiados para o lado.' : 'Cópia feita 50 mm ao lado.');
     }),
     esconder: () => muda(() => { const p = peca(); p.oculta = !p.oculta; if (p.oculta) { sel = null; diz('Painel escondido. Continua na lista de corte.'); } }),
@@ -538,6 +611,7 @@
     else if (d.campo === 'mat') { if (t.value === '+cat') { redesenha(); abreCatalogo(id => muda(() => daMaterial(sel, id))); } else muda(() => daMaterial(sel, t.value)); }
     else if (d.campo === 'semVeio') muda(() => { peca().semVeio = t.checked; });
     else if (d.campo === 'nome') muda(() => { peca().nome = t.value.trim() || 'Painel'; });
+    else if (d.campo === 'abre') muda(() => G.mudaAbre(proj, peca(), t.value));
     else if (d.campo) muda(() => { peca()[d.campo] = t.value; });
     else if (d.cfg) { const x = d.cfg === 'precoOrla' ? dinheiro(t.value) : M.leNumero(t.value), mx = { serra: 20, apara: 100, orla: 5, copo: 30, precoOrla: 1e5 }[d.cfg]; if (!(x >= (d.cfg === 'copo' ? 18 : 0) && x <= mx)) { diz('Valor fora do que é possível.'); redesenha(); } else muda(() => { proj.cfg[d.cfg] = x; }); }
     else if (d.pr) { const x = dinheiro(t.value); if (isNaN(x)) { diz('Preço inválido.'); redesenha(); } else muda(() => { proj.precos[d.pr] = x; }); }
@@ -554,7 +628,7 @@
   const dinheiro = s => { s = String(s).replace(/[\s€]/g, '').replace(',', '.'); return s === '' ? 0 : /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 
   /* ---------- janelas ---------- */
-  const dlg = $('#dlg'), VERSAO = 'Versão 10.6 · 01/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
+  const dlg = $('#dlg'), VERSAO = 'Versão 11 · 02/01/2027', abre = h => { dlg.innerHTML = h; if (!dlg.open) { dlg.showModal(); if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); } /* sem abrir o teclado */ dlg.scrollTop = 0; }, fecha = () => { if (!dlg.open) return; if (dlg.contains(elAviso)) document.body.append(elAviso); dlg.close(); };
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-fecha]')) fecha(); });
   function icone(pecas) { // miniatura de frente, desenhada a partir dos próprios painéis
     const l = M.limites(pecas), o = [...pecas].sort((a, b) => M.max(a, 'z') - M.max(b, 'z'));
@@ -641,6 +715,7 @@
     else if (d.pj === 'novo') abreNovo();
     else if (d.nv) criaNovo(d.nv);
     else if (d.ftv) exatoFita();
+    else if (d.fpok) posFerr();
     else if (d.mvf) acertaFita(+d.mvf);
     else if (d.mvd) { const v = M.leNumero($('#mvVal').value); if (!(v > 0)) { $('#mvVal').focus(); return diz('Escreva quantos milímetros.'); } moveNum(M.EIXOS.indexOf(d.mvd[0]), d.mvd[1] === '1' ? v : -v, mv.base); }
     else if (d.gd) guardaNome(d.gd);
@@ -699,7 +774,7 @@
     ['guardar', 'Guardar', 'M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7', 1], ['como', 'Guardar como…', 'M4 4h13l3 3v13H4zM12 10v7M8.500 13.500h7', 1], ['nome', 'Mudar o nome…', 'M4 20l1-4L16 5l3 3L8 19z', 1], 0,
     ['imprimir', 'Imprimir à escala…', 'M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z', 2], ['g-exportar', 'Exportar', 'M12 15V3M7.500 7.500L12 3l4.500 4.500M4 14v7h16v-7', 2, [['pdf', 'Caderno de fabrico (PDF)'], ['csv', 'Lista de corte (Excel)'], ['dxf', 'Desenhos para CNC (DXF)'], ['json', 'Ficheiro deste móvel']]],
     ['g-copias', 'Cópias de segurança', 'M4 8h12v12H4zM8 8V4h12v12h-4', 0, [['tudo', 'Guardar cópia de tudo'], ['repor', 'Repor uma cópia']]], 0,
-    ['fita', 'Fita métrica', 'M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', 2], ['calc', 'Calculadora', 'M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01'], 0,
+    ['ferragens', 'Ferragens', 'M3 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M11 7.500h4v3h-4M15 4h6v10h-6zM18 7h.01M18 11h.01M4 19h13', 2], ['fita', 'Fita métrica', 'M12 4a8 8 0 1 0 0 16h9v-3.500h-3.200A8 8 0 0 0 12 4M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6', 2], ['calc', 'Calculadora', 'M5 3h14v18H5zM8 6.500h8v3H8zM8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01'], 0,
     ['apagar', 'Apagar móvel…', 'M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15', 1], ...(N && N.sai ? [['sair', 'Sair da aplicação', 'M10 4H4v16h6M9 12h12M16.500 7.500L21 12l-4.500 4.500']] : [])];
   let grupoM = null; const elMenu = $('#menuF');
   function poeMenu(ver) {
@@ -710,7 +785,7 @@
   }
   function fazMenu(k) {
     if (k.startsWith('g-')) { grupoM = grupoM === k ? null : k; return poeMenu(true); }
-    poeMenu(false); if (k === 'calc') return poeCalc(true); if (k === 'fita') return abreFita(true); if (k !== 'repor') fechaDesenho();
+    poeMenu(false); if (k === 'calc') return poeCalc(true); if (k === 'fita') return abreFita(true); if (k === 'ferragens') return abreFerr(true); if (k !== 'repor') fechaDesenho();
     if (k === 'novo') abreNovo(); else if (k === 'abrir') abreAbrir();
     else if (k === 'fechar') { grava(); semMovel(); }
     else if (k === 'guardar') { if (/^(projeto novo|móvel \d+)$/i.test(proj.nome)) return abreNome('este'); grava(); diz(podeGuardar ? `«${proj.nome}» guardado.` : 'Não consegui guardar.'); }
@@ -770,7 +845,7 @@
     fecha(); diz(podeGuardar ? `Guardado como «${v}».` : 'Não consegui guardar.');
   }
   dlg.addEventListener('input', e => { if (e.target.id === 'nomeF') nomeF = e.target.value; });
-  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'ftVal') { e.preventDefault(); exatoFita(); } else if (e.target.dataset.mvi) { e.preventDefault(); acertaFita(+e.target.dataset.mvi); } else if (e.target.id === 'mvVal') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
+  dlg.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'gNome') { e.preventDefault(); guardaNome(e.target.dataset.k); } else if (e.target.id === 'ftVal') { e.preventDefault(); exatoFita(); } else if (e.target.dataset.fp) { e.preventDefault(); posFerr(); } else if (e.target.dataset.mvi) { e.preventDefault(); acertaFita(+e.target.dataset.mvi); } else if (e.target.id === 'mvVal') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nvNome') { e.preventDefault(); e.target.blur(); } else if (e.target.id === 'nomeF') { e.preventDefault(); e.target.blur(); } });
   $('#bProj').onclick = abreAbrir;
   $('#fich').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const x = JSON.parse(await f.text()); if (x && x.projetos && typeof x.projetos === 'object') return repoeTudo(x); const p = limpa(x); projetoNovo(p.nome); proj = p; grava(); fecha(); redesenha(); if (cena) cena.enquadra(); } catch (er) { diz(er instanceof SyntaxError ? 'Este ficheiro não é um projeto do Painel a Painel.' : er.message); } };
 
@@ -791,7 +866,7 @@
   }
   // botão «voltar» do Android: fecha o que estiver aberto; devolve false quando já não há nada para fechar
   function voltar() {
-    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (!elC.hidden) poeCalc(false); else if (fita) { if (fita.a) { fita = {}; mostraCena(); } else abreFita(false); } else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
+    if (!elMenu.hidden) poeMenu(false); else if (dlg.open) fecha(); else if (!elC.hidden) poeCalc(false); else if (fg) { if (fsel) { fsel = null; mostraCena(); } else abreFerr(false); } else if (fsel) { fsel = null; mostraCena(); } else if (fita) { if (fita.a) { fita = {}; mostraCena(); } else abreFita(false); } else if (rolo) { rolo = false; mostraCena(); } else if (document.body.classList.contains('folha') && proj.pecas.length) fechaFolha();
     else if (sel || menu || varios) { sel = null; juntos = null; menu = null; varios = false; marca = null; redesenha(); } else if (des) fechaDesenho(); else return false;
     return true;
   }
@@ -833,5 +908,5 @@
   }
   redesenha(); if (cena) cena.vista('3D');
   if (!N && !window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar, contaC, get fita() { return fita; } };
+  window.__app = { get proj() { return proj; }, get cena() { return cena; }, get sel() { return sel; }, get guarda() { return guarda; }, voltar, contaC, get fita() { return fita; }, get fsel() { return fsel; }, get fg() { return fg; } };
 }
