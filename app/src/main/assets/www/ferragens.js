@@ -157,8 +157,8 @@
 
   // um painel da frente, desenhado à mão, pode servir de porta: passa a sê-lo quando leva a dobradiça
   const daFrente = (proj, p) => { if (p.tipo !== 'frontal' || p.grupo || p.funcao === 'costas' || M.inclinado(p) || p.c < 150 || p.l < 100) return false; const ls = proj.pecas.filter(q => q.tipo === 'lateral' && fixo(q)); return !ls.length || p.z + p.e / 2 > (Math.min(...ls.map(q => q.z)) + Math.max(...ls.map(q => max(q, 'z')))) / 2; };
-  function viraPorta(proj, t) {
-    const p = t.p; if (p.funcao === 'porta' && p.tipo === 'frontal') return { p }; if (!daFrente(proj, p)) return { erro: 'Toque na porta. Se ainda não a tem, crie-a em Adicionar, Porta.' };
+  function viraPorta(proj, t, forca) {
+    const p = t.p; if (p.funcao === 'porta') return { p }; if (!forca && !daFrente(proj, p)) return { erro: 'Toque na porta. Se ainda não a tem, crie-a em Adicionar, Porta.' };
     const mexe = { id: p.id, funcao: 'porta', abre: t.v && naFace(p, t.v).v > p.l / 2 ? 'dir' : 'esq', orla: { c1: true, c2: true, l1: true, l2: true } }; return { p: { ...p, ...mexe }, mexe };
   }
   const REGRAS = {
@@ -175,13 +175,16 @@
       return { tira, novas: [novo(it, m, ac, p, 'A', onde === 'cima' ? p.c - bord : onde === 'baixo' ? bord : typeof onde === 'number' ? onde : p.c / 2, p.l < 100 ? p.l / 2 : v)] };
     },
     porta(it, o) {
-      const { proj, t, m, ac } = o, vp = viraPorta(proj, t); if (vp.erro) return vp; const p = vp.p;
-      const tira = [...donos(proj, [p.id], 'Dobradiças'), ...(p.abre === 'cima' ? donosLevanta(proj, p) : [])], fv = t.v ? naFace(p, t.v).v / p.l : 0.5, esq = fv < 0.3 ? true : fv > 0.7 ? false : p.abre !== 'dir', cp = proj.cfg.copo, base = { ...p, abre: esq ? 'esq' : 'dir' };
+      const { proj, t, m, ac } = o, vp = viraPorta(proj, t, o.forca); if (vp.erro) return vp; const p = vp.p;
+      const tira = [...donos(proj, [p.id], 'Dobradiças'), ...(p.abre === 'cima' ? donosLevanta(proj, p) : [])], fv = t.v ? naFace(p, t.v).v / p.l : 0.5, esq = o.lado ? o.lado === 'esq' : fv < 0.3 ? true : fv > 0.7 ? false : p.abre !== 'dir', cp = proj.cfg.copo, base = { ...p, abre: esq ? 'esq' : 'dir' };
       const mexe = [...(vp.mexe ? [{ ...vp.mexe, abre: base.abre }] : p.abre !== base.abre ? [{ id: p.id, abre: base.abre }] : [])], antes = vp.mexe ? '«' + t.p.nome + '» passou a ser uma porta. ' : '';
-      if (it.continua) return { tira, mexe, novas: [novo(it, m, ac, p, 'B', p.c / 2, esq ? num(m) / 4 : p.l - num(m) / 4, { s: esq ? -1 : 1 })] };
+      // de que lado da porta fica o móvel
+      const a = M.eixoDe(p, 'e'), resto = proj.pecas.filter(q => q.id !== p.id && fixo(q) && !q.oculta), ml = M.limites(resto), fc = p.tipo === 'frontal' || !ml || (ml[a].min + ml[a].max) / 2 <= M.centro(p)[a] ? 'B' : 'A', lado = p.tipo === 'frontal' ? (esq ? 'esquerdo' : 'direito') : esq ? 'de trás' : 'da frente';
+      if (it.continua) return { tira, mexe, novas: [novo(it, m, ac, p, fc, p.c / 2, esq ? num(m) / 4 : p.l - num(m) / 4, { s: esq ? -1 : 1 })] };
       // as alturas são as que a furação já calcula, a fugir das prateleiras
-      const limpo = { ...proj, pecas: proj.pecas.map(q => q.id === p.id ? base : q), ferr: (proj.ferr || []).filter(f => !tira.includes(f.id)) }, us = o.furacao(limpo).furos.filter(f => f.peca === p.id && f.tipo === 'Copo da dobradiça').map(f => f.u);
-      const g = nid(); return { tira, mexe, aviso: antes + us.length + ' dobradiças do lado ' + (esq ? 'esquerdo' : 'direito') + ', conforme a altura da porta. Em portas pesadas, confirme a tabela do fabricante.', novas: us.map(u => novo(it, m, ac, p, 'B', u, esq ? cp : p.l - cp, { s: esq ? -1 : 1 })) };
+      const limpo = { ...proj, pecas: proj.pecas.map(q => q.id === p.id ? base : q), ferr: (proj.ferr || []).filter(f => !tira.includes(f.id)) }, nd = p.c <= 900 ? 2 : p.c <= 1600 ? 3 : p.c <= 2000 ? 4 : 5, bd = p.c < 300 ? p.c / 4 : 100; let us = o.furacao(limpo).furos.filter(f => f.peca === p.id && f.tipo === 'Copo da dobradiça').map(f => f.u);
+      if (!us.length) us = Array.from({ length: nd }, (_, i) => bd + (p.c - 2 * bd) * i / (nd - 1)); // porta virada para o lado ou inclinada
+      const g = nid(); return { tira, mexe, aviso: antes + us.length + ' dobradiças do lado ' + lado + ', conforme a altura da porta. Em portas pesadas, confirme a tabela do fabricante.', novas: us.map(u => novo(it, m, ac, p, fc, u, esq ? cp : p.l - cp, { s: esq ? -1 : 1 })) };
     },
     gaveta(it, o) {
       const { proj, t, m, ac } = o, p = t.p; if (!p.grupo) return { erro: 'Toque numa gaveta. Se ainda não a tem, crie-a em Adicionar, Gaveta.' };
@@ -271,6 +274,8 @@
     }
     return faz(pt, t);
   }
+  // numa porta ou gaveta já escolhida, sem tocar no desenho
+  const colocaEm = (k, m, ac, id, proj, furacao, lado) => { const p = proj.pecas.find(q => q.id === id); return REGRAS[item(k).onde](item(k), { proj, t: { p, v: null }, m, ac, furacao, lado, forca: true }); };
   // de uma vez no móvel todo
   const TODOS = { frente: 1, porta: 1, gaveta: 1, prateleira: 1 };
   function emTodos(k, m, ac, proj, furacao) {
@@ -353,6 +358,6 @@
     fs.sort((a, c) => a.d - c.d); const xs = fs.flatMap(f => f.t.map(z => z[0])), ys = fs.flatMap(f => f.t.map(z => z[1])), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, l = Math.max(w, h * 1.25), pad = l * 0.06, n1 = z => Math.round(z * 10) / 10;
     return `<svg viewBox="${n1(x0 + w / 2 - l / 2 - pad)} ${n1(y0 + h / 2 - l * 0.4 - pad)} ${n1(l + 2 * pad)} ${n1(l * 0.8 + 2 * pad)}" aria-hidden="true">${fs.map(f => `<polygon points="${f.t.map(z => z.map(n1).join(',')).join(' ')}" fill="${f.c}" stroke="#10282d" stroke-opacity=".35" stroke-width="${n1(l / 180)}"/>`).join('')}</svg>`;
   }
-  raiz.Ferragens = { ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, emTodos, TODOS, aplica, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
+  raiz.Ferragens = { ITENS, FAMILIAS, AC, item, temAcab, medida, nome, lugar, pousa, mundo, naFace, vao, ateLado, desenho, coloca, colocaEm, emTodos, TODOS, aplica, move, solto, mudaAbre, igual, copiaDe, limpa, interior, onde, furos, lista, svg, LADO };
   if (typeof module !== 'undefined') module.exports = raiz.Ferragens;
 })(typeof window !== 'undefined' ? window : globalThis);
