@@ -40,7 +40,7 @@
     const desenha = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; agora(); }); };
     function agora() {
       const w = casa.clientWidth, h = casa.clientHeight; if (!w || !h) return;
-      const tb = aFoto ? 0 : alto('ferrag'); for (const k of [camP, camO]) { if (tb) k.setViewOffset(w, h, 0, tb / 2, w, h); else if (k.view) k.clearViewOffset(); } // com o tabuleiro aberto, o móvel sobe para a parte livre
+      const tb = aFoto ? 0 : alto('ferrag'); for (const k of [camP, camO]) { if (tb) k.setViewOffset(w, h, 0, tb / 2 - 14, w, h); else if (k.view) k.clearViewOffset(); } // com o tabuleiro aberto, o móvel sobe para a parte livre
       if (plana) {
         const m = dist * TG, d = { Frente: [0, 0, 60], Lado: [60, 0, 0], Topo: [0, 60, 0] }[plana];
         camO.top = m; camO.bottom = -m; camO.right = m * w / h; camO.left = -camO.right; camO.updateProjectionMatrix();
@@ -281,9 +281,9 @@
       const lim = M.limites(est.pecas) || { x: { min: 0, max: 800, tam: 800 }, y: { min: 0, max: 800, tam: 800 }, z: { min: 0, max: 400, tam: 400 } };
       alvo.set((lim.x.min + lim.x.max) / 2 * K, (lim.y.min + lim.y.max) / 2 * K, (lim.z.min + lim.z.max) / 2 * K);
       const asp = Math.min(1, casa.clientWidth / casa.clientHeight);
-      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.25, (H - (alto('ferrag') ? 280 + alto('ferrag') : 350)) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
+      if (plana) { const E = EIX[plana], H = casa.clientHeight, W = casa.clientWidth; dist = Math.max(lim[E.v].tam / 2 / Math.max(0.25, (H - (alto('ferrag') ? 300 + alto('ferrag') : 350)) / H), lim[E.h].tam / 2 / (W / H) / Math.max(0.35, (W - 130) / W)) * K / TG; return desenha(); }
       const r = Math.hypot(lim.x.tam, lim.y.tam, lim.z.tam) / 2 * K;
-      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(alto('ferrag') ? 0.25 : 0.6, (casa.clientHeight - 150 - alto('ferrag')) / casa.clientHeight)); desenha();
+      dist = Math.max(0.5, r / Math.sin(FOV / 2 * Math.PI / 180) / asp * 0.95 / Math.max(alto('ferrag') ? 0.25 : 0.6, (casa.clientHeight - (alto('ferrag') ? 225 : 150) - alto('ferrag')) / casa.clientHeight)); desenha();
     }
     let antesT = null; // enquadramento de antes de abrir o tabuleiro
     function arruma(abre) { if (abre) { if (!antesT) antesT = [dist, alvo.clone(), plana]; enquadra(); } else if (antesT) { if (antesT[2] === plana) { dist = antesT[0]; alvo.copy(antesT[1]); desenha(); } else enquadra(); antesT = null; } }
