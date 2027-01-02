@@ -168,9 +168,9 @@
       if (p.e < 15) avisos.push('«' + p.nome + '» tem ' + M.mostra(p.e) + ' mm: a dobradiça de copo normal precisa de uns 15 mm ou mais. Use uma própria para porta fina.');
       if (!postas(p, i => i.fam === 'Puxadores' || i.k === 'toque').length) conta('Puxador', 1);
       const meus = postas(p, i => i.fam === 'Dobradiças'), copos = meus.filter(f => G.item(f.k).copo), px = copos.map(f => G.lugar(f, p));
-      if (p.abre === 'cima') { // dobradiças no topo, a apertar no tampo
-        for (const q of px) furos.push({ peca: p.id, face: 'B', u: r1(q.u), v: r1(q.v), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' });
-        avisos.push('«' + p.nome + '» abre para cima: marque os calços das dobradiças e o mecanismo pela folha do fabricante.'); continue;
+      if (G && G.empina(p) || copos.some(f => f.r || f.face === 'A')) { // dobradiças em cima, em baixo ou do lado de fora
+        for (const q of px) furos.push({ peca: p.id, face: copos[px.indexOf(q)].face, u: r1(q.u), v: r1(q.v), d: 35, prof: Math.max(1, Math.min(12.5, p.e - 3)), tipo: 'Copo da dobradiça' });
+        avisos.push('«' + p.nome + '»: marquei os copos na porta. Os calços das dobradiças, e o mecanismo se o tiver, marcam-se na obra pela folha do fabricante.'); continue;
       }
       if (meus.length && !copos.length) continue; // dobradiça contínua: sem copos
       const n = numDobradicas(p.c), b = p.c < 300 ? p.c / 4 : 100;
