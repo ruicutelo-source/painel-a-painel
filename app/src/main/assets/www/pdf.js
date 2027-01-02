@@ -1,6 +1,6 @@
 /* Caderno de fabrico em PDF (A4). A biblioteca só se carrega quando é precisa. */
 (function () {
-  const M = window.Motor, F = window.Fabrico, n = M.mostra;
+  const M = window.Motor, F = window.Fabrico, G = window.Ferragens, n = M.mostra;
   const euros = v => v.toFixed(2).replace('.', ',') + ' EUR';
   let pronta;
   const lib = () => pronta || (pronta = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = ok; s.onerror = () => { pronta = null; ko(new Error('Não consegui carregar a parte do PDF.')); }; document.head.append(s); }));
@@ -35,6 +35,7 @@
     tabela([{ t: 'Qtd', w: 11 }, { t: 'Painel', w: 56 }, { t: 'Corte (mm)', w: 34, d: 1 }, { t: 'Final', w: 28, d: 1 }, { t: 'Material', w: 27 }, { t: 'Orla', w: 26 }],
       F.lista(proj).map(r => [r.qtd, r.nomes.join(', '), n(r.c) + ' x ' + n(r.l) + ' x ' + n(r.e), n(r.fc) + ' x ' + n(r.fl), mt(r.mat), r.orla === '—' ? '-' : r.orla.replace(/×/g, 'x')]), 'Lista de corte');
 
+    const forma = pts => d.lines(pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]), pts[0][0], pts[0][1], [1, 1], 'FD', true);
     for (const g of plano) g.placas.forEach((pl, i) => {
       const e = Math.min(LG / g.mat.comp, 118 / g.mat.larg), h = g.mat.larg * e;
       if (y + h + 14 > 284 || i === 0) pag('Plano de corte: ' + g.mat.nome + ' ' + n(g.mat.esp) + ' mm');
@@ -43,6 +44,7 @@
       for (const q of pl.pecas) {
         const p = proj.pecas.find(z => z.id === q.id), w = q.w * e, hh = q.h * e, x0 = X + q.x * e, y0 = y + q.y * e;
         d.setFillColor(255, 255, 255); d.rect(x0, y0, w, hh, 'FD');
+        for (const z of F.recortesNaPlaca(proj, q)) { d.setFillColor(232, 236, 235); forma(z.map(([a, b]) => [X + a * e, y + b * e])); }
         const med = n(q.w) + ' x ' + n(q.h);
         if (w > 16 && hh > 8) { t(corta(p.nome, w - 2, 7), x0 + 1, y0 + 3.4, { s: 7 }); t(corta(med, w - 2, 7), x0 + 1, y0 + 6.6, { s: 7, b: 1 }); }
         else if (w > 16 && hh > 3) t(corta(med, w - 2, 6), x0 + 1, y0 + hh / 2 + 1, { s: 6 });
@@ -52,20 +54,21 @@
       y += h + 9;
     });
 
-    const comF = proj.pecas.filter(p => fu.furos.some(f => f.peca === p.id));
+    const comF = proj.pecas.filter(p => fu.furos.some(f => f.peca === p.id) || fu.recortes.some(r => r.p.id === p.id));
     if (comF.length) {
       pag('Furação');
       for (const l of d.splitTextToSize('Medidas a partir do canto de baixo / da esquerda / de trás do painel acabado. A face B está desenhada como se vê ao virar o painel ao contrário. As posições seguem valores habituais: confirme-os com a ferragem que comprar.', LG)) { t(l, X, y, { s: 9 }); y += 4.4; } y += 3;
       for (const p of comF) {
-        const meus = fu.furos.filter(f => f.peca === p.id), rot = M.TIPOS[p.tipo].rot;
+        const meus = fu.furos.filter(f => f.peca === p.id), recs = fu.recortes.filter(r => r.p.id === p.id), rot = M.TIPOS[p.tipo].rot;
         const faces = ['A', 'B'].filter(f => meus.some(q => q.face === f)), topos = meus.filter(q => q.face.length > 1);
         const vs = faces.length ? faces : ['A'], e = Math.min(LG / p.c, 48 / p.l, 0.25);
-        const linhas = [...faces, 'topo'].map(f => { const g = {}; meus.filter(q => f === 'topo' ? q.face.length > 1 : q.face === f).forEach(q => { const k = (f === 'topo' ? 'Topos' : 'Face ' + f) + ' · Ø' + n(q.d) + (q.passa ? ' passante' : ' prof. ' + n(q.prof)) + ' · ' + q.tipo; (g[k] = g[k] || []).push('(' + n(q.u) + ' ; ' + n(q.v) + ')'); }); return Object.entries(g).map(([k, v]) => k + ': ' + v.join('  ')); }).flat().flatMap(s => { d.setFontSize(8); return d.splitTextToSize(s, LG); });
+        const linhas = [...faces, 'topo'].map(f => { const g = {}; meus.filter(q => f === 'topo' ? q.face.length > 1 : q.face === f).forEach(q => { const k = (f === 'topo' ? 'Topos' : 'Face ' + f) + ' · Ø' + n(q.d) + (q.passa ? ' passante' : ' prof. ' + n(q.prof)) + ' · ' + q.tipo; (g[k] = g[k] || []).push('(' + n(q.u) + ' ; ' + n(q.v) + ')'); }); return Object.entries(g).map(([k, v]) => k + ': ' + v.join('  ')); }).flat().concat(recs.map(r => 'Recorte ' + r.texto.replace(/×/g, 'x') + ', centro em (' + n(r.u) + ' ; ' + n(r.v) + ')')).flatMap(s => { d.setFontSize(8); return d.splitTextToSize(s, LG); });
         cabe(vs.length * (p.l * e + 6) + linhas.length * 3.7 + 14, 'Furação (cont.)');
         t(p.nome + '  ' + n(p.c) + ' x ' + n(p.l) + ' x ' + n(p.e), X, y, { b: 1, s: 10.5 }); t('(' + rot.c + ' ; ' + rot.l + ')', X + LG, y, { s: 8, a: 'right' }); y += 3;
         for (const fc of vs) {
           t('Face ' + fc, X, y + 2.5, { s: 7.5 }); y += 3.5; d.setDrawColor(60); d.rect(X, y, p.c * e, p.l * e);
           const ux = u => X + (fc === 'A' ? u : p.c - u) * e, vy = v => y + (p.l - v) * e;
+          d.setFillColor(232, 236, 235); for (const r of recs) for (const z of r.partes) forma(z.map(([u, v]) => [ux(u), vy(v)]));
           for (const q of meus.filter(z => z.face === fc)) d.circle(ux(q.u), vy(q.v), Math.max(0.45, q.d * e / 2));
           for (const q of topos) { const s = q.face[1] === '1' ? -1 : 1; if (q.face[0] === 'c') d.line(ux(q.u), vy(q.v), ux(q.u + s * q.prof), vy(q.v)); else d.line(ux(q.u), vy(q.v), ux(q.u), vy(q.v + s * q.prof)); }
           y += p.l * e + 2.5;
@@ -95,7 +98,7 @@
     const casco = pts => { const q = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), v = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), meia = r => { const m = []; for (const p of r) { while (m.length > 1 && v(m[m.length - 2], m[m.length - 1], p) <= 1e-9) m.pop(); m.push(p); } m.pop(); return m; }; return [...meia(q), ...meia([...q].reverse())]; };
     const cantos = p => { const c = M.centro(p), r = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) { const v = { ...c }; [['x', i], ['y', j], ['z', k]].forEach(([a, g]) => { const d = M.dirDe(p, a), t = g * M.tam(p, a) / 2; v.x += d.x * t; v.y += d.y * t; v.z += d.z * t; }); r.push(v); } return r; };
     // cada vista pinta do mais longe para o mais perto: o que está atrás fica tapado
-    const vista = (f, longe) => [...ps].sort((a, b) => longe(a) - longe(b)).forEach(p => poli(casco(cantos(p).map(f)), 0.25, true));
+    const vista = (f, longe) => [...ps].sort((a, b) => longe(a) - longe(b)).forEach(p => { poli(casco(cantos(p).map(f)), 0.25, true); for (const r of proj.ferr ? G.recortes(proj, p) : []) for (const z of r.partes) { const q = z.map(([u, v]) => f(G.mundo(p, 'A', u, v, 0))); let a = 0; q.forEach((c, i) => { const e = q[(i + 1) % q.length]; a += c[0] * e[1] - e[0] * c[1]; }); if (Math.abs(a) > 0.5) poli(q, 0.25, '#f1f3f3'); } });
     vista(v => [x0 + (v.x - l.x.min) / s, y0 + (l.y.max - v.y) / s], p => M.max(p, 'z'));
     vista(v => [x1 + (v.z - l.z.min) / s, y0 + (l.y.max - v.y) / s], p => -M.min(p, 'x'));
     vista(v => [x0 + (v.x - l.x.min) / s, y1 + (v.z - l.z.min) / s], p => M.max(p, 'y'));
@@ -132,7 +135,7 @@
       const escreve = (q, linhas, max) => { const a = q.w / s, b = q.h / s, alto = b > a * 1.3, comp = alto ? b : a, larg = alto ? a : b, L = linhas.filter(Boolean); let us = L; const mede = v => Math.min(max, (larg - 0.8) / (v.length * 0.44), (comp - 1.5) / (Math.max(...v.map(t => t.length)) * 0.2)); if (us.length > 1 && mede(us) < 5) us = [L[L.length - 1]]; const pt = mede(us); if (pt < 3) return; const cx = x0 + (q.x + q.w / 2) / s, cy = y0 + (q.y + q.h / 2) / s, pas = pt * 0.42; us.forEach((t, i) => { const d = (i - (us.length - 1) / 2) * pas + pt * 0.12; txt(t, alto ? cx + d : cx, alto ? cy : cy + d, pt, 'center', alto ? 90 : 0, i === us.length - 1 && us.length + L.length > 2 ? 1 : 0); }); };
       ret({ x: 0, y: 0, w: m.comp, h: m.larg }, 0.1, '#e9ecec');
       for (const q of pl.livres) if (q.w > 60 && q.h > 60) escreve(q, ['sobra ' + n(q.w) + ' x ' + n(q.h)], 8);
-      for (const q of pl.pecas) { const p = proj.pecas.find(z => z.id === q.id); ret(q, 0.25, true); escreve(q, [p.nome, n(q.w) + ' x ' + n(q.h)], 11); }
+      for (const q of pl.pecas) { const p = proj.pecas.find(z => z.id === q.id); ret(q, 0.25, true); for (const z of F.recortesNaPlaca(proj, q)) poli(z.map(([a, b]) => [x0 + a / s, y0 + b / s]), 0.2, '#e9ecec'); escreve(q, [p.nome, n(q.w) + ' x ' + n(q.h)], 11); }
       ret({ x: 0, y: 0, w: m.comp, h: m.larg }, 0.7, false);
       const yc = y0 - 4, xc = x0 - 4; linha(x0, yc, x0 + W, yc, 0.13); for (const x of [x0, x0 + W]) { linha(x, yc - 1.2, x, y0 - 0.8, 0.1); linha(x - 0.9, yc + 0.9, x + 0.9, yc - 0.9, 0.3); } txt(n(m.comp), x0 + W / 2, yc - 1, 9, 'center', 0, 1);
       linha(xc, y0, xc, y0 + H, 0.13); for (const y of [y0, y0 + H]) { linha(xc - 1.2, y, x0 - 0.8, y, 0.1); linha(xc - 0.9, y + 0.9, xc + 0.9, y - 0.9, 0.3); } txt(n(m.larg), xc - 1, y0 + H / 2, 9, 'center', 90, 1);

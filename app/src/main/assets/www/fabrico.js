@@ -150,7 +150,8 @@
     // Ferragens postas à mão: valem elas, em vez das contas automáticas
     const G = raiz.Ferragens || (typeof require !== 'undefined' ? require('./ferragens.js') : null), ferr = G ? (proj.ferr || []).filter(f => G.item(f.k) && proj.pecas.some(p => p.id === f.p)) : [];
     const postas = (p, serve) => ferr.filter(f => f.p === p.id && serve(G.item(f.k)));
-    for (const f of ferr) furos.push(...G.furos(f, proj.pecas.find(p => p.id === f.p)));
+    const recs = ferr.length ? proj.pecas.flatMap(p => G.recortes(proj, p)) : [];
+    for (const f of ferr) if (!G.ehRec(f)) furos.push(...G.furos(f, proj.pecas.find(p => p.id === f.p)));
     const lst = ferr.length ? G.lista(proj) : {}; for (const k in lst) conta(k, lst[k]);
 
     // portas viradas para o lado ou inclinadas: copos onde estão as dobradiças; os calços marcam-se na obra
@@ -208,7 +209,9 @@
       const lado = proj.pecas.find(q => q.grupo === p.grupo && (q.modulo || 1) === (p.modulo || 1) && q.tipo === 'lateral');
       if (lado) { if (!postas(lado, i => i.fam === 'Corrediças').length) conta('Par de corrediças de ' + M.mostra(lado.l) + ' mm', 1); if (!postas(p, i => i.fam === 'Puxadores' || i.k === 'toque').length) conta('Puxador', 1); }
     }
-    return { furos, avisos: [...new Set(avisos)], itens };
+    const dentroP = (u, v, pts) => { let d = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, e] = pts[j]; if (b > v !== e > v && u < (c - a) * (v - b) / (e - b) + a) d = !d; } return d; };
+    for (const r of recs) if (furos.some(f => f.peca === r.p.id && dentroP(f.u, f.v, r.pts))) avisos.push('«' + r.p.nome + '»: há um furo dentro do recorte ' + r.texto + '. Afaste um do outro.');
+    return { furos, avisos: [...new Set(avisos)], itens, recortes: recs };
   }
 
   /* ---- Avisos de construção ---- */
@@ -243,12 +246,17 @@
 
   /* ---- DXF (R12, em mm): contorno de corte acabado, furos por face e diâmetro ---- */
   const semAc = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]/g, '_');
+  // recortes de uma peça já no lugar dela na placa (face A para cima)
+  function recortesNaPlaca(proj, q) {
+    const G = raiz.Ferragens || require('./ferragens.js'), p = proj.pecas.find(z => z.id === q.id), rs = p ? G.recortes(proj, p) : []; if (!rs.length) return []; const troca = !!p.veioL !== !!q.rodada, du = (p.c - (troca ? q.h : q.w)) / 2, dv = (p.l - (troca ? q.w : q.h)) / 2;
+    return rs.flatMap(r => r.partes.map(z => z.map(([u, v]) => troca ? [q.x + v - dv, q.y + u - du] : [q.x + u - du, q.y + p.l - v - dv]).map(([x, y]) => [Math.max(q.x, Math.min(q.x + q.w, x)), Math.max(q.y, Math.min(q.y + q.h, y))])));
+  }
   function dxf(proj, furos, ids) {
     const o = [], g = (c, v) => o.push(c, v), n = v => String(Math.round(v * 1000) / 1000);
     const linha = (cam, x1, y1, x2, y2) => { g(0, 'LINE'); g(8, cam); g(10, n(x1)); g(20, n(y1)); g(11, n(x2)); g(21, n(y2)); };
     const ret = (cam, x, y, w, h) => { linha(cam, x, y, x + w, y); linha(cam, x + w, y, x + w, y + h); linha(cam, x + w, y + h, x, y + h); linha(cam, x, y + h, x, y); };
     const texto = (cam, x, y, h, t) => { g(0, 'TEXT'); g(8, cam); g(10, n(x)); g(20, n(y)); g(40, h); g(1, t); };
-    const pcs = proj.pecas.filter(p => !ids || ids.includes(p.id)), corpo = [], camadas = new Set(['CONTORNO', 'TEXTO']);
+    const pcs = proj.pecas.filter(p => !ids || ids.includes(p.id)), corpo = [], camadas = new Set(['CONTORNO', 'TEXTO']), G = raiz.Ferragens || require('./ferragens.js'), recs = pcs.flatMap(p => G.recortes(proj, p)); if (recs.length) camadas.add('RECORTE');
     g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(0, 'ENDSEC');
     const nome = f => (f.face.length > 1 ? 'TOPO' : 'FACE_' + f.face) + '_D' + String(f.d).replace('.', '_') + '_P' + String(f.passa ? 'PASSANTE' : f.prof).replace('.', '_');
     furos.filter(f => pcs.some(p => p.id === f.peca)).forEach(f => camadas.add(nome(f)));
@@ -263,6 +271,10 @@
         const x0 = i * (p.c + 100), ux = u => fc === 'A' ? x0 + u : x0 + p.c - u; // a face B vê-se do outro lado: espelhada
         ret('CONTORNO', x0, y, p.c, p.l);
         texto('TEXTO', x0, y + p.l + 12, 14, semAc(p.nome) + ' ' + p.c + 'x' + p.l + 'x' + p.e + ' face ' + fc);
+        for (const r of recs) if (r.p.id === p.id) {
+          if (r.red && r.inteiro) { g(0, 'CIRCLE'); g(8, 'RECORTE'); g(10, n(ux(r.u))); g(20, n(y + r.v)); g(40, n(r.d / 2)); }
+          else for (const z of r.partes) z.forEach((a, i) => { const b = z[(i + 1) % z.length]; linha('RECORTE', ux(a[0]), y + a[1], ux(b[0]), y + b[1]); });
+        }
         for (const f of meus) {
           if (f.face === fc) { g(0, 'CIRCLE'); g(8, nome(f)); g(10, n(ux(f.u))); g(20, n(y + f.v)); g(40, n(f.d / 2)); }
           else if (f.face.length > 1 && fc === 'A') {
@@ -296,6 +308,6 @@
       cfg: { serra: 4, apara: 10, orla: 1, precoOrla: 0, ligacao: 'confirmat', copo: 22.5 }
     };
   }
-  raiz.Fabrico = { corteDe, metrosOrla, textoOrla, lista, planoCorte, furacao, avisos, custos, dxf, csv, novoProjeto, LIGACOES };
+  raiz.Fabrico = { recortesNaPlaca, corteDe, metrosOrla, textoOrla, lista, planoCorte, furacao, avisos, custos, dxf, csv, novoProjeto, LIGACOES };
   if (typeof module !== 'undefined') module.exports = raiz.Fabrico;
 })(typeof window !== 'undefined' ? window : globalThis);
